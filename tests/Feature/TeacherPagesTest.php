@@ -120,6 +120,47 @@ test('removing every model from an agent goes back to the system default', funct
     expect($this->agentConfig->refresh()->selectableModels())->toBe([AgentConfig::DEFAULT_MODEL]);
 });
 
+test('unticking every group of an agent removes student access', function () {
+    expect($this->agentConfig->isAllowedForGroups([1]))->toBeTrue();
+
+    // The browser only sends this field without a selection if the form contains it.
+    $this->get(route('teacher.agents.edit', $this->agentConfig))
+        ->assertSuccessful()
+        ->assertSee('<input type="hidden" name="allowed_groups" value="">', false);
+
+    $this->put(route('teacher.agents.update', $this->agentConfig), [
+        'name' => 'Rekenmaatje',
+        'instructions' => 'Help met rekenen.',
+        'is_enabled' => '1',
+        'history_is_disabled' => '0',
+        'turn_limit' => '25',
+        'monitoring_is_enabled' => '0',
+        'allowed_groups' => '',
+    ])->assertSessionHasNoErrors();
+
+    expect($this->agentConfig->refresh()->allowed_groups)->toBeEmpty()
+        ->and($this->agentConfig->isAllowedForGroups([1]))->toBeFalse();
+});
+
+test('the agent form keeps every group unticked after a validation error', function () {
+    $this->from(route('teacher.agents.edit', $this->agentConfig))
+        ->followingRedirects()
+        ->put(route('teacher.agents.update', $this->agentConfig), [
+            'name' => '',
+            'instructions' => 'Help met rekenen.',
+            'is_enabled' => '1',
+            'history_is_disabled' => '0',
+            'turn_limit' => '25',
+            'monitoring_is_enabled' => '0',
+            'allowed_groups' => '',
+        ])
+        ->assertSuccessful()
+        ->assertViewIs('teacher.agents.edit')
+        ->assertSee('SD 1A')
+        ->assertSee('x-data="checklist(', false)
+        ->assertSee(', [])"', false);
+});
+
 test('chats can be found by student, agent, title and message', function (string $search) {
     $conversationId = createConversation($this->student, $this->agentConfig, ['title' => 'Btw uitrekenen']);
     createConversationMessage($conversationId, $this->student, 'user', 'Hoe reken ik procenten uit?');

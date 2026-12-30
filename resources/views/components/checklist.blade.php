@@ -11,6 +11,10 @@
     <template x-for="id in selected" :key="id">
         <input type="hidden" name="{{ $name }}[]" :value="id">
     </template>
+    {{-- Without this, unticking every item would leave the field out of the request and keep the saved items. --}}
+    <template x-if="selected.length === 0">
+        <input type="hidden" name="{{ $name }}" value="">
+    </template>
 
     <div class="flex flex-wrap items-center gap-2">
         <x-input type="search" x-model="search" :placeholder="$searchLabel" :aria-label="$searchLabel"

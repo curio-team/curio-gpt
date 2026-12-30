@@ -99,7 +99,7 @@
             @if (empty($groups))
                 <p class="text-muted">{{ __('app.teacher.agents.form.no_groups_available') }}</p>
             @else
-                <x-checklist name="allowed_groups" :items="collect($groups)->map(fn($group) => ['id' => $group['id'], 'label' => $group['name']])->values()" :selected="array_map('intval', old('allowed_groups', $agent?->allowed_groups ?? []))"
+                <x-checklist name="allowed_groups" :items="collect($groups)->map(fn($group) => ['id' => $group['id'], 'label' => $group['name']])->values()" :selected="array_map('intval', old('allowed_groups', $agent?->allowed_groups) ?? [])"
                     :search-label="__('app.teacher.agents.form.search_groups')" :empty-label="__('app.teacher.agents.form.no_groups_match')" />
             @endif
             <x-field-error name="allowed_groups" />
