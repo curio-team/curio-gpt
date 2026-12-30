@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { matchesSearch, modelPicker } from './model-picker';
+import { matchesSearch, modelPicker, picker } from './picker';
 
 describe('matchesSearch', () => {
     test.each([
@@ -10,6 +10,35 @@ describe('matchesSearch', () => {
         ['6 luna', false],
     ])('"%s"', (search, expected) => {
         expect(matchesSearch('gpt-6.2-sol', search)).toBe(expected);
+    });
+});
+
+describe('picker', () => {
+    const texts = { 1: 'SD 1A 2026–2027', 2: 'SD 1B 2026–2027', 3: 'SD 1A 2025–2026' };
+    const ids = Object.keys(texts);
+
+    test('finds items by their search text', () => {
+        const groups = picker([], texts);
+        groups.search = '1a 2025';
+
+        expect(ids.filter((id) => groups.matches(id))).toEqual(['3']);
+    });
+
+    test('chooses only what the search leaves over', () => {
+        const groups = picker(['2'], texts);
+        groups.search = '1a';
+        groups.toggleMatches(ids);
+
+        expect(groups.selected).toEqual(['2', '1', '3']);
+        expect(groups.hasAllMatches(ids)).toBe(true);
+    });
+
+    test('removes only what the search leaves over when all of it is chosen', () => {
+        const groups = picker(['1', '2', '3'], texts);
+        groups.search = '1a';
+        groups.toggleMatches(ids);
+
+        expect(groups.selected).toEqual(['2']);
     });
 });
 

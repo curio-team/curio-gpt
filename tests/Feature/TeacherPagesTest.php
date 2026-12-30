@@ -95,6 +95,45 @@ test('the agent form opens on the tab with a validation error', function (string
     'monitoring' => ['monitoring_model', 'monitoring'],
 ]);
 
+test('the agent form lists the classes of this school year before other groups', function () {
+    $this->travelTo('2026-12-30');
+
+    $class = ['type' => 'class', 'date_start' => '2026-08-01', 'date_end' => '2027-07-31'];
+    $sdApiService = Mockery::mock(SdApiService::class)->makePartial();
+    $sdApiService->shouldReceive('getGroups')->andReturn(collect([
+        ['id' => 1, 'name' => 'docenten', 'type' => 'group', 'date_start' => '2017-08-01', 'date_end' => '2100-07-31'],
+        ['id' => 2, 'name' => 'SD 1A', 'type' => 'class', 'date_start' => '2024-08-01', 'date_end' => '2025-07-31'],
+        ['id' => 3, 'name' => 'SD 1A', 'type' => 'class', 'date_start' => '2025-08-01', 'date_end' => '2026-07-31'],
+        ['id' => 4, 'name' => 'SD 10A', ...$class],
+        ['id' => 5, 'name' => 'SD 2A', ...$class],
+        ['id' => 6, 'name' => 'SD 1A', 'type' => 'class', 'date_start' => '2027-08-01', 'date_end' => '2028-07-31'],
+    ]));
+    $this->app->instance(SdApiService::class, $sdApiService);
+
+    $groups = $this->get(route('teacher.agents.edit', $this->agentConfig))
+        ->assertSuccessful()
+        ->viewData('groups');
+
+    expect($groups)->toBe([
+        ['id' => '5', 'name' => 'SD 2A', 'section' => 'current', 'years' => '2026–2027'],
+        ['id' => '4', 'name' => 'SD 10A', 'section' => 'current', 'years' => '2026–2027'],
+        ['id' => '1', 'name' => 'docenten', 'section' => 'general', 'years' => null],
+        ['id' => '6', 'name' => 'SD 1A', 'section' => 'upcoming', 'years' => '2027–2028'],
+        ['id' => '3', 'name' => 'SD 1A', 'section' => 'past', 'years' => '2025–2026'],
+        ['id' => '2', 'name' => 'SD 1A', 'section' => 'past', 'years' => '2024–2025'],
+    ]);
+});
+
+test('the agent form says so when there are no groups', function () {
+    $sdApiService = Mockery::mock(SdApiService::class)->makePartial();
+    $sdApiService->shouldReceive('getGroups')->andReturn(collect());
+    $this->app->instance(SdApiService::class, $sdApiService);
+
+    $this->get(route('teacher.agents.create'))
+        ->assertSuccessful()
+        ->assertSee(__('app.teacher.agents.form.no_groups_available'));
+});
+
 test('the agent form lists models by group, cheapest first', function () {
     $this->mock(OpenAiModelService::class)->shouldReceive('listChatModels')
         ->andReturn(['gpt-4o', 'gpt-6.2-sol-2026-11-12', 'gpt-6-cyber', 'gpt-6-astra', 'gpt-5.6-luna', 'gpt-6.2-sol', 'gpt-6-luna']);
@@ -170,8 +209,7 @@ test('the agent form keeps every group unticked after a validation error', funct
         ->assertSuccessful()
         ->assertViewIs('teacher.agents.edit')
         ->assertSee('SD 1A')
-        ->assertSee('x-data="checklist(', false)
-        ->assertSee(', [])"', false);
+        ->assertSee('x-data="picker([], ', false);
 });
 
 test('chats can be found by student, agent, title and message', function (string $search) {

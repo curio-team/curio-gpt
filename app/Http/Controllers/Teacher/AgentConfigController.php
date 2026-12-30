@@ -11,6 +11,7 @@ use App\Services\UsageLimitService;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -19,6 +20,11 @@ use Laravel\Ai\Files\Document as AiDocument;
 
 class AgentConfigController extends Controller
 {
+    /**
+     * The headings groups are listed under, in the order they are shown.
+     */
+    private const GROUP_SECTIONS = ['current', 'general', 'upcoming', 'past'];
+
     /**
      * The headings models are listed under, in the order they are shown.
      */
@@ -45,7 +51,7 @@ class AgentConfigController extends Controller
 
     public function create(): View
     {
-        $groups = $this->sdApiService->getGroups();
+        $groups = $this->mapAndSortGroups($this->sdApiService->getGroups());
         $modelIds = $this->openAiModels->listChatModels();
         $models = $this->mapAndSortModelsWithPricing($modelIds);
 
@@ -90,7 +96,7 @@ class AgentConfigController extends Controller
 
     public function edit(AgentConfig $agent): View
     {
-        $groups = $this->sdApiService->getGroups();
+        $groups = $this->mapAndSortGroups($this->sdApiService->getGroups());
         $modelIds = $this->openAiModels->listChatModels();
         $models = $this->mapAndSortModelsWithPricing($modelIds);
 
@@ -257,6 +263,55 @@ class AgentConfigController extends Controller
         $agent->update(['attachments' => $remaining]);
 
         return back()->with('success', __('app.teacher.agents.flash.attachment_deleted'));
+    }
+
+    /**
+     * List the groups by section and name, so that the classes of this school year are not lost among
+     * those of earlier years. Past classes are listed from new to old.
+     *
+     * @param  iterable<int, array{id: int, name: string, type?: string, date_start?: string|null, date_end?: string|null}>  $groups
+     * @return array<int, array{id: string, name: string, section: string, years: string|null}>
+     */
+    private function mapAndSortGroups(iterable $groups): array
+    {
+        return Collection::make($groups)
+            ->map(function (array $group) {
+                $startYear = substr($group['date_start'] ?? '', 0, 4);
+                $endYear = substr($group['date_end'] ?? '', 0, 4);
+                $section = $this->groupSection($group);
+
+                return [
+                    'id' => (string) $group['id'],
+                    'name' => $group['name'],
+                    'section' => $section,
+                    'years' => $section === 'general' ? null : (implode('–', array_unique(array_filter([$startYear, $endYear]))) ?: null),
+                ];
+            })
+            ->sortBy([
+                fn (array $a, array $b) => array_search($a['section'], self::GROUP_SECTIONS, true) <=> array_search($b['section'], self::GROUP_SECTIONS, true),
+                fn (array $a, array $b) => $a['section'] === 'past' ? $b['years'] <=> $a['years'] : 0,
+                fn (array $a, array $b) => strnatcasecmp($a['name'], $b['name']),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The heading a group is listed under. Groups that are not a class, like "docenten", exist for decades.
+     *
+     * @param  array{type?: string, date_start?: string|null, date_end?: string|null}  $group
+     * @return 'current'|'general'|'upcoming'|'past'
+     */
+    private function groupSection(array $group): string
+    {
+        $today = now()->toDateString();
+
+        return match (true) {
+            filled($group['date_end'] ?? null) && $group['date_end'] < $today => 'past',
+            filled($group['date_start'] ?? null) && $group['date_start'] > $today => 'upcoming',
+            ($group['type'] ?? 'class') !== 'class' => 'general',
+            default => 'current',
+        };
     }
 
     /**
