@@ -208,6 +208,17 @@ return [
                 'back' => 'Back to Chats',
                 'no_messages' => 'No messages in this conversation.',
             ],
+            'wipe' => [
+                'heading' => 'Wipe old messages',
+                'help' => 'Permanently deletes every message older than the given number of days, for students and teachers alike. Chats left without messages disappear, and the tokens of those messages no longer count in the usage overviews and invoices.',
+                'days' => 'Delete messages older than (days)',
+                'submit' => 'Wipe messages',
+                'confirm' => 'Permanently delete all messages older than this number of days? This cannot be undone.',
+                'flash' => [
+                    'wiped' => 'Deleted :count message sent before :date.|Deleted :count messages sent before :date.',
+                    'nothing' => 'There are no messages sent before :date.',
+                ],
+            ],
         ],
 
         'observations' => [

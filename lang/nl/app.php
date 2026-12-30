@@ -207,6 +207,17 @@ return [
                 'back' => 'Terug naar chats',
                 'no_messages' => 'Geen berichten in dit gesprek.',
             ],
+            'wipe' => [
+                'heading' => 'Oude berichten wissen',
+                'help' => 'Verwijdert definitief alle berichten die ouder zijn dan het opgegeven aantal dagen, voor zowel studenten als docenten. Chats zonder berichten verdwijnen, en de tokens van die berichten tellen niet meer mee in de gebruiksoverzichten en facturen.',
+                'days' => 'Berichten verwijderen ouder dan (dagen)',
+                'submit' => 'Berichten wissen',
+                'confirm' => 'Alle berichten ouder dan dit aantal dagen definitief verwijderen? Dit kan niet ongedaan worden gemaakt.',
+                'flash' => [
+                    'wiped' => ':count bericht van vóór :date verwijderd.|:count berichten van vóór :date verwijderd.',
+                    'nothing' => 'Er zijn geen berichten van vóór :date.',
+                ],
+            ],
         ],
 
         'observations' => [

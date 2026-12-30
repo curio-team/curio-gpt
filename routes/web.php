@@ -50,6 +50,7 @@ Route::middleware(['auth', EnsureUserIsTeacher::class])
             ->name('agents.revokeHistory');
 
         Route::get('chats', [TeacherChatController::class, 'index'])->name('chats.index');
+        Route::delete('chats', [TeacherChatController::class, 'wipe'])->name('chats.wipe');
         Route::get('chats/{conversation}', [TeacherChatController::class, 'show'])->name('chats.show');
 
         Route::get('usage', [TeacherUsageController::class, 'index'])->name('usage.index');

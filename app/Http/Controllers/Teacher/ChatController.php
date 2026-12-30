@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -10,6 +11,13 @@ use Illuminate\View\View;
 
 class ChatController extends Controller
 {
+    /**
+     * After how many days messages are wiped, unless the teacher chooses otherwise.
+     */
+    public const DEFAULT_WIPE_DAYS = 30;
+
+    public const MAX_WIPE_DAYS = 3650;
+
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
@@ -63,7 +71,61 @@ class ChatController extends Controller
                 return $conversation;
             });
 
-        return view('teacher.chats.index', compact('conversations', 'search'));
+        return view('teacher.chats.index', [
+            'conversations' => $conversations,
+            'search' => $search,
+            'defaultWipeDays' => self::DEFAULT_WIPE_DAYS,
+            'maxWipeDays' => self::MAX_WIPE_DAYS,
+        ]);
+    }
+
+    /**
+     * Permanently delete every message older than the given number of days, along with the
+     * conversations that are left without messages. Token usage is read from the messages,
+     * so the usage of the deleted messages is gone as well.
+     */
+    public function wipe(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'days' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_WIPE_DAYS],
+        ]);
+
+        $cutoff = now()->subDays((int) ($validated['days'] ?? self::DEFAULT_WIPE_DAYS));
+
+        $deletedMessages = DB::transaction(function () use ($cutoff): int {
+            $deletedMessages = DB::table('agent_conversation_messages')
+                ->where('created_at', '<', $cutoff)
+                ->delete();
+
+            DB::table('agent_conversations')
+                ->where('updated_at', '<', $cutoff)
+                ->whereNotExists(function ($messages) {
+                    $messages->select(DB::raw(1))
+                        ->from('agent_conversation_messages')
+                        ->whereColumn('agent_conversation_messages.conversation_id', 'agent_conversations.id');
+                })
+                ->delete();
+
+            // Observations are kept, but can no longer link to a conversation that is gone.
+            DB::table('agent_observations')
+                ->whereNotNull('conversation_id')
+                ->whereNotExists(function ($conversations) {
+                    $conversations->select(DB::raw(1))
+                        ->from('agent_conversations')
+                        ->whereColumn('agent_conversations.id', 'agent_observations.conversation_id');
+                })
+                ->update(['conversation_id' => null]);
+
+            return $deletedMessages;
+        });
+
+        $date = $cutoff->isoFormat('LL');
+
+        return redirect()
+            ->route('teacher.chats.index')
+            ->with('success', $deletedMessages === 0
+                ? __('app.teacher.chats.wipe.flash.nothing', ['date' => $date])
+                : trans_choice('app.teacher.chats.wipe.flash.wiped', $deletedMessages, ['count' => number_format($deletedMessages), 'date' => $date]));
     }
 
     public function show(string $conversationId): View

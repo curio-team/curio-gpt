@@ -65,5 +65,21 @@
 
             {{ $conversations->links() }}
         @endif
+
+        <x-form-section class="mt-10" :heading="__('app.teacher.chats.wipe.heading')" :help="__('app.teacher.chats.wipe.help')">
+            <form method="POST" action="{{ route('teacher.chats.wipe') }}"
+                onsubmit="return confirm(@js(__('app.teacher.chats.wipe.confirm')))">
+                @csrf
+                @method('DELETE')
+
+                <x-field name="days" :label="__('app.teacher.chats.wipe.days')">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-input type="number" name="days" inputmode="numeric" min="1" max="{{ $maxWipeDays }}" step="1" required class="max-w-32"
+                            :value="old('days', $defaultWipeDays)" />
+                        <x-button variant="secondary" type="submit">{{ __('app.teacher.chats.wipe.submit') }}</x-button>
+                    </div>
+                </x-field>
+            </form>
+        </x-form-section>
     </x-page>
 @endsection

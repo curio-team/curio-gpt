@@ -24,6 +24,7 @@ test('students cannot access teacher pages', function (string $method, Closure $
     'revoke history' => ['POST', fn ($test) => route('teacher.agents.revokeHistory', $test->agentConfig)],
     'attachment download' => ['GET', fn ($test) => route('teacher.agents.attachments.download', [$test->agentConfig, 'x'])],
     'chats index' => ['GET', fn ($test) => route('teacher.chats.index')],
+    'chats wipe' => ['DELETE', fn ($test) => route('teacher.chats.wipe')],
     'chats show' => ['GET', fn ($test) => route('teacher.chats.show', 'x')],
     'usage index' => ['GET', fn ($test) => route('teacher.usage.index')],
     'usage invoice' => ['GET', fn ($test) => route('teacher.usage.invoice', $test->student->id)],
