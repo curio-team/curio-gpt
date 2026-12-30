@@ -299,7 +299,7 @@ class AgentConfigController extends Controller
     /**
      * The heading a group is listed under. Groups that are not a class, like "docenten", exist for decades.
      *
-     * @param  array{type?: string, date_start?: string|null, date_end?: string|null}  $group
+     * @param  array{id: int, name: string, type?: string, date_start?: string|null, date_end?: string|null}  $group
      * @return 'current'|'general'|'upcoming'|'past'
      */
     private function groupSection(array $group): string
