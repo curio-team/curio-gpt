@@ -4,10 +4,12 @@ namespace App\Ai\Tools;
 
 use App\Models\AgentObservation;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Ai\Attributes\Strict;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 use Stringable;
 
+#[Strict]
 class ReportObservation implements Tool
 {
     public function __construct(

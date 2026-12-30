@@ -80,7 +80,8 @@ function createConversation(User $user, ?AgentConfig $agentConfig, array $attrib
 
     DB::table('agent_conversations')->insert([
         'id' => $conversationId,
-        'user_id' => $user->id,
+        'participant_type' => $user->getMorphClass(),
+        'participant_id' => $user->id,
         'agent_config_id' => $agentConfig?->id,
         'title' => 'Conversation of '.$user->name,
         'created_at' => now(),
@@ -93,22 +94,26 @@ function createConversation(User $user, ?AgentConfig $agentConfig, array $attrib
 
 /**
  * Insert a message into a conversation. Pass an explicit, sortable id when message order matters.
+ *
+ * @param  array<string, mixed>  $attributes
  */
-function createConversationMessage(string $conversationId, User $user, string $role, string $content, ?string $id = null): void
+function createConversationMessage(string $conversationId, User $user, string $role, string $content, ?string $id = null, array $attributes = []): void
 {
     DB::table('agent_conversation_messages')->insert([
         'id' => $id ?? (string) Str::uuid7(),
         'conversation_id' => $conversationId,
-        'user_id' => $user->id,
+        'participant_type' => $user->getMorphClass(),
+        'participant_id' => $user->id,
         'agent' => CustomAgent::class,
         'role' => $role,
         'content' => $content,
         'attachments' => '[]',
-        'tool_calls' => '[]',
-        'tool_results' => '[]',
+        'steps' => $role === 'assistant' ? json_encode([['content' => $content, 'tool_calls' => []]]) : '[]',
         'usage' => '[]',
         'meta' => '[]',
+        'status' => 'completed',
         'created_at' => now(),
         'updated_at' => now(),
+        ...$attributes,
     ]);
 }

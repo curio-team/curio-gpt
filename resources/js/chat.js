@@ -289,6 +289,25 @@ document.addEventListener('DOMContentLoaded', () => {
         turnLimitNewChatBtn.addEventListener('click', startNewChat);
     }
 
+    /**
+     * Undo a turn the server did not store. This keeps chatMessages aligned with the stored
+     * messages (edits branch by position) and gives the user their prompt back to try again.
+     */
+    function rollbackTurn(prompt, edit, assistantEl) {
+        assistantEl?.remove();
+        chatMessages.pop()?.el.remove();
+        userTurnCount = chatMessages.filter((m) => m.type === 'user').length;
+
+        pendingEdit = edit;
+        setEditMode(edit !== null);
+
+        unlockChat();
+        updateTurnCounter();
+
+        promptEl.value = prompt;
+        autoResize();
+    }
+
     // ─ Submit ──────────────────────────────────────────────────────────────────
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -302,7 +321,9 @@ document.addEventListener('DOMContentLoaded', () => {
         promptEl.value = '';
         promptEl.style.height = 'auto';
 
+        const edit = pendingEdit;
         let branchFrom = null;
+        let assistantBubbleEl = null;
 
         if (pendingEdit) {
             branchFrom = {
@@ -344,6 +365,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (!res.ok) {
+                rollbackTurn(prompt, edit, null);
+
                 if (res.status === 401) {
                     addErrorMessage('Please log in to chat with the agent.');
                     return;
@@ -360,11 +383,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const { el: assistantEl, contentEl, copyBtn } = createAssistantBubble();
+            assistantBubbleEl = assistantEl;
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
             let rawText = '';
             let rafPending = false;
+            let errorMessage = null;
 
             function renderChunk() {
                 rafPending = false;
@@ -409,11 +434,19 @@ document.addEventListener('DOMContentLoaded', () => {
                             conversationId = event.conversation_id;
                             loadConversations();
                             setActiveConversation(conversationId);
+                        } else if (event.type === 'error') {
+                            errorMessage = event.message;
                         }
                     } catch {
                         // ignore malformed events
                     }
                 }
+            }
+
+            if (errorMessage !== null) {
+                rollbackTurn(prompt, edit, assistantEl);
+                addErrorMessage(errorMessage);
+                return;
             }
 
             // Final render, attach copy text, and track the message
@@ -422,6 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
             chatMessages.push({ type: 'assistant', text: rawText, el: assistantEl });
             scrollBottom();
         } catch (err) {
+            rollbackTurn(prompt, edit, assistantBubbleEl);
             addErrorMessage(err?.message ?? 'Network error');
         } finally {
             setLoading(false);

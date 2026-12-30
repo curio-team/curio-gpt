@@ -24,7 +24,7 @@ class ConversationController extends Controller
         }
 
         $query = DB::table('agent_conversations')
-            ->where('user_id', $request->user()->id)
+            ->where('participant_id', $request->user()->id)
             ->where('agent_config_id', $validated['agentConfigId']);
 
         if (! $request->user()->isTeacher()) {
@@ -43,7 +43,7 @@ class ConversationController extends Controller
     {
         $conversationQuery = DB::table('agent_conversations')
             ->where('id', $conversationId)
-            ->where('user_id', $request->user()->id);
+            ->where('participant_id', $request->user()->id);
 
         if (! $request->user()->isTeacher()) {
             $conversationQuery->whereNull('revoked_at');
@@ -63,7 +63,7 @@ class ConversationController extends Controller
 
         $messages = DB::table('agent_conversation_messages')
             ->where('conversation_id', $conversationId)
-            ->orderBy('created_at')
+            ->orderBy('id')
             ->get(['role', 'content']);
 
         return response()->json($messages);

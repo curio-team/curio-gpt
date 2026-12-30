@@ -17,10 +17,10 @@ class TokenUsageService
         $totals = [];
 
         DB::table('agent_conversation_messages as m')
-            ->join('users as u', 'm.user_id', '=', 'u.id')
-            ->whereNotNull('m.user_id')
+            ->join('users as u', 'm.participant_id', '=', 'u.id')
+            ->whereNotNull('m.participant_id')
             ->where('m.role', 'assistant')
-            ->select(['m.user_id', 'u.name', 'm.usage'])
+            ->select(['m.participant_id', 'u.name', 'm.usage'])
             ->orderBy('m.id')
             ->chunk(1000, function ($rows) use (&$totals) {
                 foreach ($rows as $row) {
@@ -28,14 +28,14 @@ class TokenUsageService
                     if ($usage['total'] <= 0) {
                         continue;
                     }
-                    if (! isset($totals[$row->user_id])) {
-                        $totals[$row->user_id] = [
-                            'user_id' => $row->user_id,
+                    if (! isset($totals[$row->participant_id])) {
+                        $totals[$row->participant_id] = [
+                            'user_id' => $row->participant_id,
                             'name' => $row->name,
                             'total_tokens' => 0,
                         ];
                     }
-                    $totals[$row->user_id]['total_tokens'] += $usage['total'];
+                    $totals[$row->participant_id]['total_tokens'] += $usage['total'];
                 }
             });
 
@@ -57,11 +57,11 @@ class TokenUsageService
         $totals = [];
 
         DB::table('agent_conversation_messages as m')
-            ->join('users as u', 'm.user_id', '=', 'u.id')
-            ->whereNotNull('m.user_id')
+            ->join('users as u', 'm.participant_id', '=', 'u.id')
+            ->whereNotNull('m.participant_id')
             ->where('m.role', 'assistant')
             ->whereBetween('m.created_at', [$start, $end])
-            ->select(['m.user_id', 'u.name', 'm.usage'])
+            ->select(['m.participant_id', 'u.name', 'm.usage'])
             ->orderBy('m.id')
             ->chunk(1000, function ($rows) use (&$totals) {
                 foreach ($rows as $row) {
@@ -69,14 +69,14 @@ class TokenUsageService
                     if ($usage['total'] <= 0) {
                         continue;
                     }
-                    if (! isset($totals[$row->user_id])) {
-                        $totals[$row->user_id] = [
-                            'user_id' => $row->user_id,
+                    if (! isset($totals[$row->participant_id])) {
+                        $totals[$row->participant_id] = [
+                            'user_id' => $row->participant_id,
                             'name' => $row->name,
                             'total_tokens' => 0,
                         ];
                     }
-                    $totals[$row->user_id]['total_tokens'] += $usage['total'];
+                    $totals[$row->participant_id]['total_tokens'] += $usage['total'];
                 }
             });
 
@@ -98,8 +98,8 @@ class TokenUsageService
         $totalsByDate = [];
 
         DB::table('agent_conversation_messages as m')
-            ->join('users as u', 'm.user_id', '=', 'u.id')
-            ->whereNotNull('m.user_id')
+            ->join('users as u', 'm.participant_id', '=', 'u.id')
+            ->whereNotNull('m.participant_id')
             ->where('m.role', 'assistant')
             ->whereBetween('m.created_at', [$start, $end])
             ->select(['m.created_at', 'm.usage'])
@@ -133,15 +133,15 @@ class TokenUsageService
 
     /**
      * Aggregate token usage by model name across all time (students only, assistant messages).
-     * Returns collection of [model => ['input_tokens'=>int,'output_tokens'=>int,'total_tokens'=>int]].
+     * Returns collection of [model => ['input_tokens'=>int,'cached_input_tokens'=>int,'output_tokens'=>int,'total_tokens'=>int]].
      */
     public function tokensByModelOverall(): Collection
     {
         $totals = [];
 
         DB::table('agent_conversation_messages as m')
-            ->join('users as u', 'm.user_id', '=', 'u.id')
-            ->whereNotNull('m.user_id')
+            ->join('users as u', 'm.participant_id', '=', 'u.id')
+            ->whereNotNull('m.participant_id')
             ->where('m.role', 'assistant')
             ->select(['m.usage', 'm.meta', 'm.agent'])
             ->orderBy('m.id')
@@ -155,11 +155,13 @@ class TokenUsageService
                     if (! isset($totals[$model])) {
                         $totals[$model] = [
                             'input_tokens' => 0,
+                            'cached_input_tokens' => 0,
                             'output_tokens' => 0,
                             'total_tokens' => 0,
                         ];
                     }
                     $totals[$model]['input_tokens'] += $usage['input'];
+                    $totals[$model]['cached_input_tokens'] += $usage['cached_input'];
                     $totals[$model]['output_tokens'] += $usage['output'];
                     $totals[$model]['total_tokens'] += $usage['total'];
                 }
@@ -179,8 +181,8 @@ class TokenUsageService
         $totals = [];
 
         DB::table('agent_conversation_messages as m')
-            ->join('users as u', 'm.user_id', '=', 'u.id')
-            ->whereNotNull('m.user_id')
+            ->join('users as u', 'm.participant_id', '=', 'u.id')
+            ->whereNotNull('m.participant_id')
             ->where('m.role', 'assistant')
             ->whereNotIn('u.type', ['teacher', 'admin']) // exclude teachers and admins
             ->whereBetween('m.created_at', [$start, $end])
@@ -196,11 +198,13 @@ class TokenUsageService
                     if (! isset($totals[$model])) {
                         $totals[$model] = [
                             'input_tokens' => 0,
+                            'cached_input_tokens' => 0,
                             'output_tokens' => 0,
                             'total_tokens' => 0,
                         ];
                     }
                     $totals[$model]['input_tokens'] += $usage['input'];
+                    $totals[$model]['cached_input_tokens'] += $usage['cached_input'];
                     $totals[$model]['output_tokens'] += $usage['output'];
                     $totals[$model]['total_tokens'] += $usage['total'];
                 }
@@ -213,7 +217,7 @@ class TokenUsageService
      * Aggregate lifetime assistant token usage for a single user.
      *
      * Returns:
-     * - by_model: Collection<int,array{model:string,input_tokens:int,output_tokens:int,total_tokens:int}>
+     * - by_model: Collection<int,array{model:string,input_tokens:int,cached_input_tokens:int,output_tokens:int,total_tokens:int}>
      * - input_tokens: int
      * - output_tokens: int
      * - total_tokens: int
@@ -230,7 +234,7 @@ class TokenUsageService
         $lastUsageAt = null;
 
         DB::table('agent_conversation_messages as m')
-            ->where('m.user_id', $userId)
+            ->where('m.participant_id', $userId)
             ->where('m.role', 'assistant')
             ->select(['m.usage', 'm.meta', 'm.agent', 'm.created_at'])
             ->orderBy('m.id')
@@ -246,12 +250,14 @@ class TokenUsageService
                         $totalsByModel[$model] = [
                             'model' => $model,
                             'input_tokens' => 0,
+                            'cached_input_tokens' => 0,
                             'output_tokens' => 0,
                             'total_tokens' => 0,
                         ];
                     }
 
                     $totalsByModel[$model]['input_tokens'] += $usage['input'];
+                    $totalsByModel[$model]['cached_input_tokens'] += $usage['cached_input'];
                     $totalsByModel[$model]['output_tokens'] += $usage['output'];
                     $totalsByModel[$model]['total_tokens'] += $usage['total'];
 
@@ -277,17 +283,20 @@ class TokenUsageService
 
     /**
      * Robustly parse usage JSON into token counts.
-     * Returns ['input' => int, 'output' => int, 'total' => int]
+     * The input includes the cached input, which is also returned separately because it is priced differently.
+     *
+     * @return array{input: int, cached_input: int, output: int, total: int}
      */
     private function parseUsage(string $usageText): array
     {
         $input = 0;
+        $cached_input = 0;
         $output = 0;
         $total = 0;
 
         $data = json_decode($usageText, true);
         if (! is_array($data)) {
-            return compact('input', 'output', 'total');
+            return compact('input', 'cached_input', 'output', 'total');
         }
 
         // Common keys across providers
@@ -302,6 +311,15 @@ class TokenUsageService
                 $input = (int) $data[$k];
                 break;
             }
+        }
+
+        if (is_numeric($data['cache_read_input_tokens'] ?? null)) {
+            $cached_input = (int) $data['cache_read_input_tokens'];
+        }
+
+        // Messages stored before laravel/ai 1.0 left the cached tokens out of the prompt tokens.
+        if (isset($data['prompt_tokens'])) {
+            $input += $cached_input;
         }
 
         $candidates = [
@@ -335,6 +353,7 @@ class TokenUsageService
 
         return [
             'input' => $input,
+            'cached_input' => $cached_input,
             'output' => $output,
             'total' => $total,
         ];

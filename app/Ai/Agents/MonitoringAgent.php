@@ -31,7 +31,7 @@ class MonitoringAgent implements Agent, HasTools
     /**
      * Get the tools available to the agent.
      *
-     * @return Tool[]
+     * @return list<Tool>
      */
     public function tools(): iterable
     {

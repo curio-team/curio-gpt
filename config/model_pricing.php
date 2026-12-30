@@ -12,14 +12,17 @@ return [
         'gpt-5.4' => [
             'input_per_million' => 2.50,
             'output_per_million' => 15.00,
+            'cached_input_per_million' => 0.25,
         ],
         'gpt-5.4-mini' => [
             'input_per_million' => 0.75,
             'output_per_million' => 4.50,
+            'cached_input_per_million' => 0.075,
         ],
         'gpt-5.4-nano' => [
             'input_per_million' => 0.20,
             'output_per_million' => 1.25,
+            'cached_input_per_million' => 0.02,
         ],
         'gpt-5.4-pro' => [
             'input_per_million' => 30.00,

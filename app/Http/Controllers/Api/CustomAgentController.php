@@ -13,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Ai\Files\Document as AiDocument;
+use Laravel\Ai\Streaming\Events\Error as StreamError;
+use Throwable;
 
 class CustomAgentController extends Controller
 {
@@ -103,15 +105,17 @@ class CustomAgentController extends Controller
             return response()->json(['message' => 'Turn limit reached.'], 429);
         }
 
+        $branchedConversationId = null;
+
         if (isset($validated['branchFrom'])) {
-            $targetConversationId = $this->branchConversation(
+            $branchedConversationId = $this->branchConversation(
                 $request->user(),
                 $validated['branchFrom']['conversationId'],
                 (int) $validated['branchFrom']['keepMessageCount'],
                 $agentConfig->id,
             );
 
-            $agent->continue($targetConversationId, as: $request->user());
+            $agent->continue($branchedConversationId, as: $request->user());
         } elseif ($validated['conversationId'] ?? null) {
             $agent->continue($validated['conversationId'], as: $request->user());
         }
@@ -135,7 +139,7 @@ class CustomAgentController extends Controller
         $userId = $request->user()->id;
         $userPrompt = $validated['prompt'];
 
-        return response()->stream(function () use ($stream, $agentConfigId, $userId, $userPrompt) {
+        return response()->stream(function () use ($stream, $agentConfigId, $userId, $userPrompt, $branchedConversationId) {
             $conversationId = null;
 
             $stream->then(function ($response) use (&$conversationId, $agentConfigId, $userId, $userPrompt) {
@@ -155,8 +159,28 @@ class CustomAgentController extends Controller
                 )->afterResponse();
             });
 
-            foreach ($stream as $event) {
-                yield 'data: '.((string) $event)."\n\n";
+            try {
+                foreach ($stream as $event) {
+                    // The SDK throws right after this event. Its message can hold provider account details, so it is only logged.
+                    if ($event instanceof StreamError) {
+                        continue;
+                    }
+
+                    yield 'data: '.((string) $event)."\n\n";
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+
+                // Without a new turn the branch is just a duplicate of the source conversation.
+                if ($branchedConversationId !== null && $conversationId === null) {
+                    DB::table('agent_conversation_messages')->where('conversation_id', $branchedConversationId)->delete();
+                    DB::table('agent_conversations')->where('id', $branchedConversationId)->delete();
+                }
+
+                yield 'data: '.json_encode([
+                    'type' => 'error',
+                    'message' => __('app.errors.unexpected_error'),
+                ])."\n\n";
             }
 
             if ($conversationId) {
@@ -178,7 +202,7 @@ class CustomAgentController extends Controller
     {
         $conversationQuery = DB::table('agent_conversations')
             ->where('id', $conversationId)
-            ->where('user_id', $user->id);
+            ->where('participant_id', $user->id);
 
         if (! $user->isTeacher()) {
             $conversationQuery->whereNull('revoked_at');
@@ -198,11 +222,11 @@ class CustomAgentController extends Controller
      * Create a new conversation branched from an existing one, copying the
      * first $keepMessageCount messages. Returns the new conversation ID.
      */
-    private function branchConversation(object $user, string $sourceConversationId, int $keepMessageCount, string $agentConfigId): string
+    private function branchConversation(User $user, string $sourceConversationId, int $keepMessageCount, string $agentConfigId): string
     {
         $sourceConversation = DB::table('agent_conversations')
             ->where('id', $sourceConversationId)
-            ->where('user_id', $user->id)
+            ->where('participant_id', $user->id)
             ->first();
 
         abort_if(is_null($sourceConversation), 403);
@@ -217,7 +241,8 @@ class CustomAgentController extends Controller
 
         DB::table('agent_conversations')->insert([
             'id' => $newConversationId,
-            'user_id' => $user->id,
+            'participant_type' => $user->getMorphClass(),
+            'participant_id' => $user->id,
             'agent_config_id' => $agentConfigId,
             'title' => $sourceConversation->title,
             'created_at' => now(),
@@ -228,15 +253,17 @@ class CustomAgentController extends Controller
             DB::table('agent_conversation_messages')->insert([
                 'id' => (string) Str::uuid7(),
                 'conversation_id' => $newConversationId,
-                'user_id' => $message->user_id,
+                'participant_type' => $message->participant_type,
+                'participant_id' => $message->participant_id,
                 'agent' => $message->agent,
                 'role' => $message->role,
                 'content' => $message->content,
                 'attachments' => $message->attachments,
-                'tool_calls' => $message->tool_calls,
-                'tool_results' => $message->tool_results,
-                'usage' => $message->usage,
+                'steps' => $message->steps,
+                // The tokens were spent in the source conversation, copying them would count them twice.
+                'usage' => '[]',
                 'meta' => $message->meta,
+                'status' => $message->status,
                 'created_at' => $message->created_at,
                 'updated_at' => $message->updated_at,
             ]);

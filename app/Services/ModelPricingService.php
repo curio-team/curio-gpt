@@ -8,8 +8,17 @@ class ModelPricingService
      * Get pricing rates for a given model name.
      * Returns ['input_per_million' => float, 'output_per_million' => float] in USD,
      * or null if unknown.
+     *
+     * Usage is stored under the dated version the provider reports (like "gpt-4o-2024-11-20"),
+     * which costs the same as the undated model unless it is listed separately.
      */
     public function getRates(string $model): ?array
+    {
+        return $this->findRates($model)
+            ?? $this->findRates((string) preg_replace('/-\d{4}-\d{2}-\d{2}$/', '', $model));
+    }
+
+    private function findRates(string $model): ?array
     {
         $models = (array) config('model_pricing.models', []);
 
@@ -33,7 +42,8 @@ class ModelPricingService
 
     /**
      * Estimate cost for a token breakdown using the provided model name.
-     * $tokens = ['input_tokens' => int, 'output_tokens' => int].
+     * $tokens = ['input_tokens' => int, 'cached_input_tokens' => int, 'output_tokens' => int],
+     * where the cached input tokens are part of the input tokens.
      */
     public function estimateCostUsd(string $model, array $tokens): ?float
     {

@@ -15,11 +15,10 @@ class ChatController extends Controller
 
         $query = DB::table('agent_conversations as c')
             ->leftJoin('agent_configs as ac', 'c.agent_config_id', '=', 'ac.id')
-            ->leftJoin('users as u', 'c.user_id', '=', 'u.id')
+            ->leftJoin('users as u', 'c.participant_id', '=', 'u.id')
             ->select(
                 'c.id',
                 'c.title',
-                'c.user_id',
                 'c.agent_config_id',
                 'c.updated_at',
                 'ac.name as agent_name',
@@ -35,7 +34,7 @@ class ChatController extends Controller
                     ->select('m.content')
                     ->whereColumn('m.conversation_id', 'c.id')
                     ->where('m.content', 'like', $like)
-                    ->orderBy('m.created_at')
+                    ->orderBy('m.id')
                     ->limit(1);
             }, 'match_message');
 
@@ -63,7 +62,7 @@ class ChatController extends Controller
     {
         $conversation = DB::table('agent_conversations as c')
             ->leftJoin('agent_configs as ac', 'c.agent_config_id', '=', 'ac.id')
-            ->leftJoin('users as u', 'c.user_id', '=', 'u.id')
+            ->leftJoin('users as u', 'c.participant_id', '=', 'u.id')
             ->select(
                 'c.id',
                 'c.title',
@@ -78,7 +77,7 @@ class ChatController extends Controller
 
         $messages = DB::table('agent_conversation_messages')
             ->where('conversation_id', $conversationId)
-            ->orderBy('created_at')
+            ->orderBy('id')
             ->get(['role', 'content', 'created_at']);
 
         return view('teacher.chats.show', compact('conversation', 'messages'));
