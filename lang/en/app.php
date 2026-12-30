@@ -225,6 +225,17 @@ return [
         'go_back_home' => 'Go back home',
         'page_not_found' => 'Page not found',
         'not_found_message' => "The page you're looking for has moved or doesn't exist.",
+        'try_again' => 'Try again',
+        'unauthorized' => 'Log in required',
+        'unauthorized_message' => 'You need to log in to view this page.',
+        'forbidden' => 'No access',
+        'forbidden_message' => "You don't have permission to view this page.",
+        'page_expired' => 'Page expired',
+        'page_expired_message' => 'This page was open for too long. Go back, refresh the page and try again.',
+        'too_many_requests' => 'Too many requests',
+        'too_many_requests_message' => "You've made too many requests in a short time. Wait a moment and try again.",
+        'service_unavailable' => 'Temporarily unavailable',
+        'service_unavailable_message' => "We're doing maintenance. Please try again in a few minutes.",
     ],
 
 ];

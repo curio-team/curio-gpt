@@ -20,7 +20,7 @@
 
 <body class="relative isolate flex min-h-dvh flex-col bg-ground text-ink">
     @section('header')
-        <x-site-header class="border-line" />
+        <x-site-header class="border-line" :show-navigation="$showNavigation ?? true" />
     @show
 
     <main class="flex min-h-0 flex-1 flex-col">

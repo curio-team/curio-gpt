@@ -224,6 +224,17 @@ return [
         'go_back_home' => 'Terug naar de startpagina',
         'page_not_found' => 'Pagina niet gevonden',
         'not_found_message' => 'De pagina die je zoekt is verplaatst of bestaat niet.',
+        'try_again' => 'Probeer opnieuw',
+        'unauthorized' => 'Inloggen vereist',
+        'unauthorized_message' => 'Je moet inloggen om deze pagina te bekijken.',
+        'forbidden' => 'Geen toegang',
+        'forbidden_message' => 'Je hebt geen toestemming om deze pagina te bekijken.',
+        'page_expired' => 'Pagina verlopen',
+        'page_expired_message' => 'Deze pagina heeft te lang opengestaan. Ga terug, ververs de pagina en probeer het opnieuw.',
+        'too_many_requests' => 'Te veel verzoeken',
+        'too_many_requests_message' => 'Je hebt in korte tijd te veel verzoeken gedaan. Wacht even en probeer het opnieuw.',
+        'service_unavailable' => 'Tijdelijk niet beschikbaar',
+        'service_unavailable_message' => 'We zijn bezig met onderhoud. Probeer het over een paar minuten opnieuw.',
     ],
 
 ];
