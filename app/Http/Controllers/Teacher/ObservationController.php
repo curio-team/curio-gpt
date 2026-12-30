@@ -47,7 +47,7 @@ class ObservationController extends Controller
     }
 
     /**
-     * @return LengthAwarePaginator<int, object>
+     * @return LengthAwarePaginator<int, \stdClass>
      */
     private function paginateObservations(?int $page = null): LengthAwarePaginator
     {
