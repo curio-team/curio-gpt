@@ -56,6 +56,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Repository URL
+    |--------------------------------------------------------------------------
+    |
+    | The public repository of this application. The interface links here to
+    | invite everyone to contribute.
+    |
+    */
+
+    'repository_url' => 'https://github.com/curio-team/curio-gpt',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

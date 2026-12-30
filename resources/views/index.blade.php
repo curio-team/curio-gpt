@@ -49,3 +49,7 @@
         </ul>
     @endif
 @endsection
+
+@section('footer')
+    <x-contribute />
+@endsection

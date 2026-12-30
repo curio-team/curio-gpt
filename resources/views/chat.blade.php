@@ -6,8 +6,9 @@
     @vite(['resources/js/chat.js'])
 @endpush
 
-{{-- The chat brings its own sidebar, which takes the place of the site header. --}}
+{{-- The chat brings its own sidebar, which takes the place of the site header and footer. --}}
 @section('header', '')
+@section('footer', '')
 
 @section('content')
     <div class="flex h-dvh overflow-hidden" x-data="{ sidebarOpen: false }"
@@ -63,6 +64,17 @@
                         class="flex min-h-11 items-center transition-colors hover:text-ink">{{ __('app.nav.for_teachers') }}</a>
                 @endif
                 <p class="truncate py-1">{{ auth()->user()->name }}</p>
+            </div>
+
+            <div class="border-t border-line px-2.5 pt-3 text-[13px] text-muted">
+                <p class="text-pretty">{{ __('app.about.made_by') }}</p>
+                {{-- Opens in a new tab, because a chat without history is lost when leaving the page. --}}
+                <a href="{{ config('app.repository_url') }}" target="_blank" rel="noopener"
+                    class="flex min-h-11 items-center gap-2 transition-colors hover:text-ink">
+                    <x-icons.github class="size-4" />
+                    {{ __('app.about.contribute_on_github') }}
+                    <span class="sr-only">({{ __('app.common.opens_in_new_tab') }})</span>
+                </a>
             </div>
         </aside>
 

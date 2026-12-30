@@ -20,6 +20,13 @@ return [
         'no_agents_available' => 'No assistants are available to you yet.',
     ],
 
+    'about' => [
+        'made_by' => 'Made by the teachers of the Software Developer course',
+        'invitation' => 'CurioGPT is open source and you can help build it. Report a bug, share an idea or send a pull request.',
+        'contribute_on_github' => 'Contribute on GitHub',
+        'report_issue' => 'Report a bug or idea',
+    ],
+
     'common' => [
         'copy' => 'Copy',
         'copied' => 'Copied',
@@ -48,6 +55,7 @@ return [
         'today' => 'Today',
         'yesterday' => 'Yesterday',
         'price_missing' => 'Price missing',
+        'opens_in_new_tab' => 'opens in a new tab',
 
     ],
 

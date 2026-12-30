@@ -27,6 +27,10 @@
         @yield('content')
     </main>
 
+    @section('footer')
+        <x-site-footer />
+    @show
+
     @stack('scripts')
     @livewireScriptConfig
 </body>

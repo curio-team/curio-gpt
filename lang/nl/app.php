@@ -20,6 +20,13 @@ return [
         'no_agents_available' => 'Er zijn nog geen assistenten voor je beschikbaar.',
     ],
 
+    'about' => [
+        'made_by' => 'Gemaakt door de docenten van de opleiding Software Developer',
+        'invitation' => 'CurioGPT is open source en jij mag meebouwen. Meld een bug, deel een idee of stuur zelf een pull request.',
+        'contribute_on_github' => 'Bouw mee op GitHub',
+        'report_issue' => 'Meld een bug of idee',
+    ],
+
     'common' => [
         'copy' => 'Kopiëren',
         'copied' => 'Gekopieerd',
@@ -48,6 +55,7 @@ return [
         'today' => 'Vandaag',
         'yesterday' => 'Gisteren',
         'price_missing' => 'Prijs ontbreekt',
+        'opens_in_new_tab' => 'opent in een nieuw tabblad',
     ],
 
     'chat' => [
