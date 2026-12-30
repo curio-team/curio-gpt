@@ -3,7 +3,7 @@
 @section('title', __('app.home.title') . ' - ' . config('app.name', 'CurioGPT'))
 
 @push('head')
-    @vite(['resources/js/sphere.js'])
+    @vite(['resources/js/blob.js'])
 @endpush
 
 @section('header')
@@ -11,7 +11,7 @@
 @endsection
 
 @section('content')
-    <canvas data-sphere aria-hidden="true" class="absolute inset-0 -z-10 size-full text-bright"></canvas>
+    <canvas data-blob aria-hidden="true" class="absolute inset-0 -z-10 size-full text-bright"></canvas>
 
     <div class="flex flex-1 flex-col justify-center gap-4 px-5 pt-76 pb-8 md:px-10 md:py-8">
         <h1 class="max-w-[8.6em] text-[clamp(2.375rem,4.4vw,4rem)] leading-[1.05] font-semibold tracking-tight">

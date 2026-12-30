@@ -12,7 +12,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/chat.js',
                 'resources/js/teacher-chat.js',
-                'resources/js/sphere.js',
+                'resources/js/blob.js',
             ],
             refresh: true,
         }),
