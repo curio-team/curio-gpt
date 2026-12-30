@@ -20,7 +20,7 @@ class UsageGrantFactory extends Factory
     {
         return [
             'user_id' => User::factory()->student(),
-            'model' => 'gpt-4o',
+            'model' => 'gpt-6-luna',
             'tokens' => 50_000,
             'reason' => null,
             'granted_by' => null,

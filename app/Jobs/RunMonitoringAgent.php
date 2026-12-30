@@ -48,7 +48,7 @@ PROMPT;
 
         $agent = new MonitoringAgent($instructions, $config->id, $this->userId, $this->conversationId);
 
-        $model = $config->monitoring_model ?: 'gpt-4o-mini';
+        $model = $config->monitoring_model ?: 'gpt-6-luna';
 
         // Fire and forget - we don't need to wait for the result, the tool-call is all that matters.
         $agent->prompt($prompt, model: $model);

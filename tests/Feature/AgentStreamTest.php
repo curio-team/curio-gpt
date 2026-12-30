@@ -64,11 +64,11 @@ test('a completed turn is stored, linked to the agent and sent to the monitoring
 
 test('usage reported by the provider is priced, including cached tokens and dated model names', function () {
     fakeOpenAiStream([
-        ['type' => 'response.created', 'response' => ['id' => 'resp_1', 'model' => 'gpt-4o-2024-11-20']],
+        ['type' => 'response.created', 'response' => ['id' => 'resp_1', 'model' => 'gpt-6-luna-2026-11-20']],
         ['type' => 'response.output_text.delta', 'item_id' => 'msg_1', 'delta' => 'Hello!'],
         ['type' => 'response.completed', 'response' => [
             'id' => 'resp_1',
-            'model' => 'gpt-4o-2024-11-20',
+            'model' => 'gpt-6-luna-2026-11-20',
             'status' => 'completed',
             'output' => [['type' => 'message', 'id' => 'msg_1', 'content' => [['type' => 'output_text', 'text' => 'Hello!']]]],
             'usage' => [
@@ -85,7 +85,7 @@ test('usage reported by the provider is priced, including cached tokens and date
         ->assertOk()
         ->streamedContent();
 
-    // 600k at $2.50, 400k cached at $1.25 and 100k output at $10 per million.
+    // 600k at $0.10, 400k cached at $0.01 and 100k output at $0.50 per million.
     $costs = $this->actingAs(User::factory()->teacher()->create())
         ->get(route('teacher.usage.index'))
         ->assertOk()
@@ -93,7 +93,7 @@ test('usage reported by the provider is priced, including cached tokens and date
 
     expect($costs)->toHaveCount(1)
         ->and($costs[0]['total_tokens'])->toBe(1_100_000)
-        ->and($costs[0]['estimated_cost_usd'])->toBe(3.0);
+        ->and($costs[0]['estimated_cost_usd'])->toBe(0.114);
 });
 
 test('a provider error reaches the student as a generic message and does not use up a turn', function () {

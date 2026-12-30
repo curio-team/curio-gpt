@@ -24,7 +24,7 @@ class AgentConfig extends Model
     /**
      * The model used when the teacher has not restricted the available models.
      */
-    public const DEFAULT_MODEL = 'gpt-4o';
+    public const DEFAULT_MODEL = 'gpt-6-luna';
 
     /**
      * The "type" of the primary key ID.

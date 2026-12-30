@@ -38,7 +38,7 @@ class OpenAiModelService
 
                     if (! empty($ids)) {
                         // Prefer commonly used models near the top if present
-                        $priority = ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'o4-mini', 'o3-mini'];
+                        $priority = ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol'];
                         usort($ids, function ($a, $b) use ($priority) {
                             $pa = array_search($a, $priority, true);
                             $pb = array_search($b, $priority, true);
@@ -65,11 +65,9 @@ class OpenAiModelService
 
         // Fallback curated list
         return [
-            'gpt-4o',
-            'gpt-4o-mini',
-            'gpt-4.1',
-            'o4-mini',
-            'o3-mini',
+            'gpt-6-luna',
+            'gpt-6.1-terra',
+            'gpt-6.2-sol',
         ];
     }
 }

@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
                 ],
                 'monitoring_is_enabled' => true,
                 'monitoring_instructions' => 'Wanneer de student meermaals niet goed de basis van Software Development begrijpt, of wanneer de student gefrustreerd raakt, rapporteer dit dan als een observatie.',
-                'monitoring_model' => 'gpt-4o-mini',
+                'monitoring_model' => 'gpt-6-luna',
             ],
             [
                 'name' => 'Nederlandse Taalhulp',
@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
                 'allowed_groups' => [],
                 'monitoring_is_enabled' => true,
                 'monitoring_instructions' => 'Als je merkt dat een student moeite heeft met het begrijpen van een taalkundig concept, of als een student gefrustreerd raakt door taalproblemen, rapporteer dit dan als een observatie.',
-                'monitoring_model' => 'gpt-4o-mini',
+                'monitoring_model' => 'gpt-6-luna',
             ],
         ];
 

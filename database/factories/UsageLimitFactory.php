@@ -18,7 +18,7 @@ class UsageLimitFactory extends Factory
     public function definition(): array
     {
         return [
-            'model' => 'gpt-4o',
+            'model' => 'gpt-6-luna',
             'tokens' => 100_000,
             'updated_by' => null,
         ];
