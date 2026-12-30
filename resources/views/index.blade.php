@@ -18,9 +18,32 @@
             {{ __('app.home.headline') }}
         </h1>
         <p class="text-lg text-muted">
-            {{ $agents->isEmpty() ? __('app.home.no_agents_available') : __('app.home.select_agent_to_start') }}
+            @if ($agents->isNotEmpty())
+                {{ __('app.home.select_agent_to_start') }}
+            @elseif ($closedAgents->isNotEmpty())
+                {{ __('app.home.agents_closed') }}
+            @else
+                {{ __('app.home.no_agents_shared') }}
+            @endif
         </p>
     </div>
+
+    @if ($agents->isEmpty() && $closedAgents->isNotEmpty())
+        <ul aria-label="{{ __('app.home.closed_agents') }}"
+            class="grid grid-cols-[repeat(auto-fit,minmax(min(15rem,100%),1fr))] gap-4 px-5 pb-12 md:px-10">
+            @foreach ($closedAgents as $agent)
+                <li class="flex w-full flex-col justify-between gap-3 rounded-md border border-muted/40 px-5 py-5 md:min-h-34">
+                    <span class="flex items-center gap-3 text-xl leading-tight font-semibold text-muted">
+                        @if ($agent->image_url)
+                            <img src="{{ $agent->image_url }}" alt="" class="size-9 shrink-0 rounded-md object-cover opacity-60">
+                        @endif
+                        <span class="min-w-0 flex-1 wrap-anywhere">{{ $agent->name }}</span>
+                    </span>
+                    <span class="leading-snug text-muted">{{ $agent->openingHoursLabel() }}</span>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 
     @if ($agents->isNotEmpty())
         <ul aria-label="{{ __('app.home.choose_agent') }}"

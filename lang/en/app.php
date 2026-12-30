@@ -17,7 +17,12 @@ return [
         'headline' => 'Which challenge will you take on?',
         'choose_agent' => 'Choose an assistant',
         'select_agent_to_start' => 'Select an assistant to start chatting.',
-        'no_agents_available' => 'No assistants are available to you yet.',
+        'no_agents_shared' => 'No assistants have been shared with you yet. Ask your teacher to open one for your class.',
+        'agents_closed' => 'Your assistants are closed right now. Come back during their opening hours.',
+        'closed_agents' => 'Closed assistants',
+        'open_between' => 'Every day from :from to :until',
+        'open_from' => 'Every day from :from',
+        'open_until' => 'Every day until :until',
     ],
 
     'about' => [

@@ -31,6 +31,69 @@ test('students cannot open the chat of an agent outside their groups', function 
         ->assertForbidden();
 });
 
+test('students cannot open an unavailable agent', function (array $attributes) {
+    fakeUserGroups([1]);
+    $this->travelTo(now()->setTime(12, 0));
+    $this->agentConfig->update($attributes);
+
+    $this->actingAs($this->student)
+        ->get(route('home'))
+        ->assertSuccessful()
+        ->assertDontSee(route('chat.show', $this->agentConfig));
+
+    $this->actingAs($this->student)
+        ->get(route('chat.show', $this->agentConfig))
+        ->assertForbidden();
+})->with([
+    'disabled' => [['is_enabled' => false]],
+    'before opening hours' => [['available_from' => '13:00:00']],
+    'after opening hours' => [['available_until' => '11:00:00']],
+]);
+
+test('the start page tells students when their closed agents open again', function () {
+    fakeUserGroups([1]);
+    $this->travelTo(now()->setTime(12, 0));
+    $this->agentConfig->update(['available_from' => '13:00:00', 'available_until' => '15:00:00']);
+
+    $this->actingAs($this->student)
+        ->get(route('home'))
+        ->assertSuccessful()
+        ->assertSee(__('app.home.agents_closed'))
+        ->assertSee('Rekenmaatje')
+        ->assertSee(__('app.home.open_between', ['from' => '13:00', 'until' => '15:00']))
+        ->assertDontSee(route('chat.show', $this->agentConfig))
+        ->assertDontSee('Taalhulp');
+});
+
+test('the start page does not reveal disabled agents to students', function () {
+    fakeUserGroups([1]);
+    $this->agentConfig->update(['is_enabled' => false]);
+
+    $this->actingAs($this->student)
+        ->get(route('home'))
+        ->assertSuccessful()
+        ->assertSee(__('app.home.no_agents_shared'))
+        ->assertDontSee('Rekenmaatje');
+});
+
+test('students can open an agent within its opening hours', function () {
+    fakeUserGroups([1]);
+    $this->travelTo(now()->setTime(12, 0));
+    $this->agentConfig->update(['available_from' => '11:00:00', 'available_until' => '13:00:00']);
+
+    $this->actingAs($this->student)
+        ->get(route('chat.show', $this->agentConfig))
+        ->assertSuccessful();
+});
+
+test('teachers can open an unavailable agent', function () {
+    $this->agentConfig->update(['is_enabled' => false]);
+
+    $this->actingAs($this->teacher)
+        ->get(route('chat.show', $this->agentConfig))
+        ->assertSuccessful();
+});
+
 test('teachers can switch between all agents in the chat', function () {
     $this->actingAs($this->teacher)
         ->get(route('chat.show', $this->agentConfig))

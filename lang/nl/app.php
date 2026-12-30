@@ -17,7 +17,12 @@ return [
         'headline' => 'Welke uitdaging ga jij aan?',
         'choose_agent' => 'Kies een assistent',
         'select_agent_to_start' => 'Selecteer een assistent om te beginnen met chatten.',
-        'no_agents_available' => 'Er zijn nog geen assistenten voor je beschikbaar.',
+        'no_agents_shared' => 'Er zijn nog geen assistenten met je gedeeld. Vraag je docent om er een voor je klas open te zetten.',
+        'agents_closed' => 'Je assistenten zijn op dit moment gesloten. Kom terug tijdens de openingstijden.',
+        'closed_agents' => 'Gesloten assistenten',
+        'open_between' => 'Elke dag van :from tot :until',
+        'open_from' => 'Elke dag vanaf :from',
+        'open_until' => 'Elke dag tot :until',
     ],
 
     'about' => [

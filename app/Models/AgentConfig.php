@@ -115,6 +115,22 @@ class AgentConfig extends Model
     }
 
     /**
+     * Describes the daily opening hours for students, or null when the agent is open all day.
+     */
+    public function openingHoursLabel(): ?string
+    {
+        $from = $this->available_from === null ? null : substr($this->available_from, 0, 5);
+        $until = $this->available_until === null ? null : substr($this->available_until, 0, 5);
+
+        return match (true) {
+            $from !== null && $until !== null => __('app.home.open_between', ['from' => $from, 'until' => $until]),
+            $from !== null => __('app.home.open_from', ['from' => $from]),
+            $until !== null => __('app.home.open_until', ['until' => $until]),
+            default => null,
+        };
+    }
+
+    /**
      * Returns whether a member of the given groups may use this agent.
      *
      * @param  array<int, int|string>  $groupIds
