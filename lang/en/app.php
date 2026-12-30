@@ -2,13 +2,19 @@
 
 return [
     'nav' => [
-        'manage_agents' => 'Manage Assistants',
+        'home' => 'CurioGPT, home page',
+        'main' => 'Main menu',
+        'open_menu' => 'Open menu',
+        'for_teachers' => 'For teachers',
+        'manage_agents' => 'Assistants',
         'monitoring' => 'Monitoring',
+        'observations' => 'Observations',
         'log_in' => 'Log in',
     ],
 
     'home' => [
         'title' => 'Welcome',
+        'headline' => 'Which challenge will you take on?',
         'choose_agent' => 'Choose an assistant',
         'select_agent_to_start' => 'Select an assistant to start chatting.',
         'no_agents_available' => 'No assistants are available to you yet.',
@@ -17,7 +23,8 @@ return [
     'common' => [
         'copy' => 'Copy',
         'copied' => 'Copied',
-        'copy_code' => 'Copy code',
+        'code' => 'code',
+        'close' => 'Close',
         'model' => 'Model',
         'message' => 'Message',
         'history' => 'History',
@@ -38,11 +45,21 @@ return [
         'no_agent' => 'No assistant',
         'tokens' => 'tokens',
         'date' => 'Date',
+        'today' => 'Today',
+        'yesterday' => 'Yesterday',
         'price_missing' => 'Price missing',
 
     ],
 
     'chat' => [
+        'welcome' => 'Where would you like to start?',
+        'thinking' => 'Thinking',
+        'editing' => 'You are editing an earlier message.',
+        'sidebar' => 'Assistants and history',
+        'messages' => 'Messages',
+        'no_previous_chats' => 'No previous chats yet.',
+        'history_disabled' => 'History is turned off for this assistant.',
+        'session_expired' => 'You have been logged out. Reload the page to log in again.',
         'start_new_chat' => 'Start a new chat',
         'ai_disclaimer' => 'AI make mistakes. This AI cannot search the internet and only knows what it was trained on.',
         'turn_counter' => ':used / :limit messages',
@@ -58,8 +75,6 @@ return [
             'no_agents_yet' => 'No assistants yet. Create one to get started.',
             'always_available' => 'Always available',
             'delete_confirm' => 'Delete this assistant?',
-            'view_all_student_chats' => '→ View all student chats',
-            'observations' => 'Assistant Observations',
             'revoke_history' => 'Revoke history',
             'revoke_history_confirm' => 'Are you sure you want to revoke conversation history for students for this assistant? This will immediately hide all existing conversations for students, but teachers can still view them.',
 
@@ -87,6 +102,7 @@ return [
             ],
 
             'form' => [
+                'sections' => 'Sections',
                 'tabs' => [
                     'general' => 'General',
                     'access' => 'Access',
@@ -155,6 +171,14 @@ return [
             'title' => 'Monitoring Student Chats',
             'view_usage' => 'View Usage',
             'no_chats_yet' => 'No chats yet.',
+            'no_chats_found' => 'No chats found. Try a different search term.',
+            'search_label' => 'Search by student, assistant, topic or message',
+            'search' => 'Search',
+            'clear_search' => 'Clear',
+            'student' => 'Student',
+            'conversation' => 'Conversation',
+            'agent' => 'Assistant',
+            'last_active' => 'Last active',
             'show' => [
                 'page_title' => 'Chat - :student',
                 'back' => 'Back to Chats',
@@ -164,7 +188,6 @@ return [
 
         'observations' => [
             'title' => 'Agent Observations',
-            'view_chats' => 'View Chats',
             'no_observations_yet' => 'No observations yet.',
             'back' => 'Back to Observations',
             'view_related_conversation' => 'View related conversation',

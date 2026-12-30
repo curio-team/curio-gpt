@@ -2,219 +2,202 @@
 
 @section('title', $agentConfig->name . ' - ' . config('app.name', 'CurioGPT'))
 
-@section('container-class', 'flex min-h-0 flex-1 w-full')
-
 @push('head')
     @vite(['resources/js/chat.js'])
 @endpush
 
-@section('content')
+{{-- The chat brings its own sidebar, which takes the place of the site header. --}}
+@section('header', '')
 
-    {{-- Conversation history sidebar --}}
-    @unless ($agentConfig->history_is_disabled)
-        <aside id="conversations-sidebar"
-            class="hidden md:flex flex-col w-60 shrink-0 border-r border-black/10 dark:border-white/10 overflow-hidden">
-            <div class="flex items-center justify-between px-4 py-3 border-b border-black/10 dark:border-white/10 shrink-0">
-                <span
-                    class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide select-none">{{ __('app.common.history') }}</span>
-                <button id="new-chat-btn" type="button" title="{{ __('app.chat.start_new_chat') }}"
-                    class="text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors">
-                    + {{ __('app.common.new') }}
+@section('content')
+    <div class="flex h-dvh overflow-hidden" x-data="{ sidebarOpen: false }"
+        @keydown.escape.window="sidebarOpen = false">
+        <div x-show="sidebarOpen" x-cloak x-transition.opacity @click="sidebarOpen = false"
+            class="fixed inset-0 z-10 bg-black/60 lg:hidden"></div>
+
+        <aside id="sidebar" aria-label="{{ __('app.chat.sidebar') }}"
+            class="fixed inset-y-0 left-0 z-20 flex w-72 max-w-[85vw] shrink-0 flex-col gap-6 overflow-y-auto bg-surface px-3 py-4 transition-[translate,visibility] duration-200 max-lg:invisible max-lg:-translate-x-full lg:static lg:w-66"
+            :class="{ 'max-lg:invisible max-lg:-translate-x-full': !sidebarOpen }">
+            <div class="flex items-center justify-between pl-2.5">
+                <x-logo />
+                <button type="button" @click="sidebarOpen = false" aria-label="{{ __('app.common.close') }}"
+                    class="grid size-11 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink lg:hidden">
+                    <x-icons.close class="size-5" />
                 </button>
             </div>
-            <div id="conversations-list" class="flex-1 overflow-y-auto py-1">
-            </div>
-        </aside>
-    @endunless
 
-    {{-- Chat pane --}}
-    <div class="flex flex-col min-h-0 flex-1 overflow-hidden">
-        <div class="flex flex-col min-h-0 flex-1 mx-auto w-full max-w-3xl" data-agent-config-id="{{ $agentConfig->id }}"
-            data-history-disabled="{{ $agentConfig->history_is_disabled ? '1' : '0' }}"
-            data-turn-limit="{{ $agentConfig->turn_limit }}">
-            @if (!empty($agentConfig->allowed_models))
-                <div class="mt-4 flex self-end gap-4 items-center justify-between">
-                    <label for="model-select"
-                        class="text-xs text-gray-500 dark:text-gray-400">{{ __('app.common.model') }}</label>
-                    <select id="model-select" name="model"
-                        class="rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-neutral-900 px-2 py-1.5 text-xs text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/15">
-                        @foreach (collect($agentConfig->allowed_models)->sort()->values() as $model)
-                            <option value="{{ $model }}">{{ $model }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            @endif
+            <nav aria-labelledby="sidebar-agents">
+                <h2 id="sidebar-agents" class="mb-1 px-2.5 text-sm text-muted">{{ __('app.teacher.agents.agents') }}</h2>
+                <ul class="flex flex-col gap-0.5">
+                    @foreach ($agents as $agent)
+                        <li>
+                            <a href="{{ route('chat.show', $agent) }}"
+                                @if ($agent->is($agentConfig)) aria-current="page" @endif
+                                class="flex min-h-11 items-center rounded-md px-2.5 py-1.5 leading-snug wrap-anywhere transition-colors hover:bg-raised aria-[current=page]:bg-raised aria-[current=page]:font-medium">
+                                {{ $agent->name }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </nav>
 
-            {{-- Messages feed --}}
-            <div id="messages" class="flex-1 overflow-y-auto px-4 py-6 scroll-smooth">
-            </div>
-
-            {{-- Input area --}}
-            <div class="shrink-0 px-4 pb-4 pt-1">
-                {{-- Turn limit reached banner (hidden by default) --}}
-                <div id="turn-limit-banner" style="display: none;"
-                    class="mb-3 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-neutral-900 px-4 py-4 text-center">
-                    <p class="text-sm font-medium text-black dark:text-white mb-1">
-                        {{ __('app.chat.turn_limit_reached') }}
-                    </p>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                        {{ __('app.chat.turn_limit_start_new') }}
-                    </p>
-                    <button id="turn-limit-new-chat-btn" type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium bg-black text-white dark:bg-white dark:text-black hover:opacity-80 transition-opacity">
-                        + {{ __('app.chat.start_new_chat') }}
+            <section aria-labelledby="sidebar-history" class="flex-1">
+                <div class="flex items-center justify-between pl-2.5">
+                    <h2 id="sidebar-history" class="text-sm text-muted">{{ __('app.common.history') }}</h2>
+                    <button type="button" data-new-chat @click="sidebarOpen = false"
+                        aria-label="{{ __('app.chat.start_new_chat') }}"
+                        class="min-h-11 rounded-md px-2.5 text-[15px] text-bright transition-colors hover:bg-raised">
+                        + {{ __('app.common.new') }}
                     </button>
                 </div>
+                @if ($agentConfig->history_is_disabled)
+                    <p class="px-2.5 text-[15px] text-muted">{{ __('app.chat.history_disabled') }}</p>
+                @else
+                    <div id="conversations-list" class="flex flex-col gap-0.5" @click="sidebarOpen = false"></div>
+                @endif
+            </section>
 
-                <form id="chat-form">
-                    <div
-                        class="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-neutral-900 shadow-sm focus-within:ring-2 focus-within:ring-black/10 dark:focus-within:ring-white/15 transition-shadow">
-                        <div class="flex items-center justify-between px-4 pt-3.5 pb-2">
-                            <label for="prompt" class="sr-only">{{ __('app.common.message') }}</label>
-                            <textarea id="prompt" name="prompt" placeholder="{{ __('app.common.type_a_message') }}" rows="1"
-                                class="w-full resize-none bg-transparent text-sm text-black dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none"
-                                placeholder="{{ __('app.common.message') }} {{ $agentConfig->name }}…"></textarea>
-                            <p id="turn-counter" class="shrink-0 text-xs text-gray-400 dark:text-gray-500 text-center"
-                                style="display: none;"></p>
-                        </div>
-                        <div class="flex items-center justify-between px-4 pb-3">
-                            <span class="text-xs text-gray-500 dark:text-gray-600 select-none">
-                                {{ __('app.common.enter_to_send') }} &middot; {{ __('app.common.shift_enter_new_line') }}
-                            </span>
-                            <div class="flex items-center gap-2">
-                                <button id="cancel-edit-btn" type="button" style="display: none;"
-                                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:opacity-80 transition-opacity">
-                                    {{ __('app.common.cancel_edit') }}
-                                </button>
-                                <button id="send-btn" type="submit"
-                                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium bg-black text-white dark:bg-white dark:text-black hover:opacity-80 disabled:opacity-30 transition-opacity">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13"
-                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <path d="m22 2-7 20-4-9-9-4Z" />
-                                        <path d="M22 2 11 13" />
-                                    </svg>
-                                    {{ __('app.common.send') }}
-                                </button>
-                            </div>
-                        </div>
+            <div class="border-t border-line px-2.5 pt-3 text-[15px] text-muted">
+                @if (auth()->user()->isTeacher())
+                    <a href="{{ route('teacher.agents.index') }}"
+                        class="flex min-h-11 items-center transition-colors hover:text-ink">{{ __('app.nav.for_teachers') }}</a>
+                @endif
+                <p class="truncate py-1">{{ auth()->user()->name }}</p>
+            </div>
+        </aside>
+
+        <div class="flex min-w-0 flex-1 flex-col" data-agent-config-id="{{ $agentConfig->id }}"
+            data-history-disabled="{{ $agentConfig->history_is_disabled ? '1' : '0' }}"
+            data-turn-limit="{{ $agentConfig->turn_limit }}">
+            <header class="flex items-center gap-x-4 border-b border-line px-4 py-2.5 md:px-8">
+                <button type="button" @click="sidebarOpen = true" aria-label="{{ __('app.nav.open_menu') }}"
+                    aria-controls="sidebar" :aria-expanded="sidebarOpen ? 'true' : 'false'"
+                    class="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink lg:hidden">
+                    <x-icons.menu class="size-5" />
+                </button>
+
+                <h1 class="flex min-h-11 min-w-0 flex-1 items-center leading-tight font-medium md:text-lg">
+                    <span class="line-clamp-2">{{ $agentConfig->name }}</span>
+                </h1>
+
+                @if (!empty($agentConfig->allowed_models))
+                    <div class="flex min-w-0 items-center gap-2.5 text-[15px]">
+                        <label for="model-select" class="text-muted max-md:sr-only">{{ __('app.common.model') }}</label>
+                        <select id="model-select" name="model"
+                            class="min-h-11 min-w-0 rounded-md border border-edge bg-ground px-2.5 max-md:max-w-32">
+                            @foreach (collect($agentConfig->allowed_models)->sort()->values() as $model)
+                                <option value="{{ $model }}">{{ $model }}</option>
+                            @endforeach
+                        </select>
                     </div>
-                </form>
-                <div class="text-xs text-gray-600 dark:text-gray-400 mt-2 text-center">
-                    {{ __('app.chat.ai_disclaimer') }}
+                @endif
+
+                <button type="button" data-new-chat aria-label="{{ __('app.chat.start_new_chat') }}"
+                    class="min-h-11 shrink-0 text-bright lg:hidden">+ {{ __('app.common.new') }}</button>
+            </header>
+
+            <div id="messages-viewport" class="min-h-0 flex-1 overflow-y-auto scroll-smooth px-4 py-8 md:px-8">
+                <div class="mx-auto max-w-175">
+                    {{-- Must stay free of whitespace: the welcome text below shows while this is :empty. --}}
+                    <div id="messages" role="log" aria-label="{{ __('app.chat.messages') }}" class="peer flex flex-col gap-7"></div>
+                    <div class="hidden pt-[14vh] text-center peer-empty:block">
+                        <h2 class="text-[1.75rem] leading-tight font-medium text-balance">{{ __('app.chat.welcome') }}</h2>
+                        @if ($agentConfig->description)
+                            <p class="mt-2 text-muted">{{ $agentConfig->description }}</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 pb-4 md:px-8">
+                <div class="mx-auto flex max-w-175 flex-col gap-2.5">
+                    <div id="turn-limit-banner" style="display: none;"
+                        class="flex flex-wrap items-center justify-between gap-3.5 rounded-[10px] bg-surface px-5 py-4.5">
+                        <p class="max-w-md">
+                            {{ __('app.chat.turn_limit_reached') }} {{ __('app.chat.turn_limit_start_new') }}
+                        </p>
+                        <x-button data-new-chat>+ {{ __('app.chat.start_new_chat') }}</x-button>
+                    </div>
+
+                    <form id="chat-form">
+                        <div id="edit-notice" style="display: none;"
+                            class="flex items-center justify-between pb-1.5 text-[15px] text-muted">
+                            <span>{{ __('app.chat.editing') }}</span>
+                            <button id="cancel-edit-btn" type="button"
+                                class="min-h-11 rounded-md px-3 transition-colors hover:bg-raised hover:text-ink">
+                                {{ __('app.common.cancel_edit') }}
+                            </button>
+                        </div>
+                        <div
+                            class="flex items-end rounded-[10px] border border-edge bg-surface transition-colors focus-within:border-bright">
+                            <label for="prompt" class="sr-only">{{ __('app.common.message') }}</label>
+                            <textarea id="prompt" name="prompt" rows="1" aria-describedby="prompt-hint"
+                                placeholder="{{ __('app.common.type_a_message') }}"
+                                class="min-w-0 flex-1 resize-none bg-transparent px-4 py-4.5 leading-normal outline-none placeholder:text-muted"></textarea>
+                            <button id="send-btn" type="submit" aria-label="{{ __('app.common.send') }}"
+                                class="m-2 grid size-11 shrink-0 place-items-center rounded-md bg-deep text-bright transition hover:bg-deep-hover disabled:opacity-50">
+                                <x-icons.arrow />
+                            </button>
+                        </div>
+                        <p id="prompt-hint" class="sr-only">
+                            {{ __('app.common.enter_to_send') }}. {{ __('app.common.shift_enter_new_line') }}.
+                        </p>
+                    </form>
+
+                    <div class="flex flex-wrap justify-between gap-x-5 gap-y-0.5 text-[13px] text-muted">
+                        <p id="turn-counter" class="data-low:text-bright"></p>
+                        <p>{{ __('app.chat.ai_disclaimer') }}</p>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- UI templates for chat.js (for localization-friendly HTML) --}}
-
-    {{-- Turn counter text template (JS replaces :used and :limit) --}}
-    <template id="tpl-turn-counter-text">{{ __('app.chat.turn_counter') }}</template>
     <template id="tpl-user-message">
-        <div class="flex justify-end mb-6 group">
-            <div class="flex flex-col items-end gap-1.5 max-w-[80%]">
-                <div data-slot="text"
-                    class="rounded-2xl rounded-tr-sm bg-black dark:bg-white text-white dark:text-black px-4 py-2.5 text-sm whitespace-pre-wrap break-words leading-relaxed">
+        <x-chat.user-message>
+            <x-slot:actions>
+                <div class="-mb-5 flex gap-1">
+                    <x-chat.message-action class="edit-msg-btn" data-index="">
+                        <x-icons.edit /> <span>{{ __('app.common.edit') }}</span>
+                    </x-chat.message-action>
+                    <x-chat.message-action class="copy-msg-btn" data-text="">
+                        <x-icons.copy /> <span>{{ __('app.common.copy') }}</span>
+                    </x-chat.message-action>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button
-                        class="edit-msg-btn flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors opacity-0 group-hover:opacity-100"
-                        data-index="" title="{{ __('app.common.edit') }}">
-                        {{-- Edit icon --}}
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                            stroke-linejoin="round" aria-hidden="true">
-                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                        <span>{{ __('app.common.edit') }}</span>
-                    </button>
-                    <button
-                        class="copy-msg-btn flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors opacity-0 group-hover:opacity-100"
-                        data-text="" title="{{ __('app.common.copy') }}">
-                        {{-- Copy icon --}}
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                            stroke-linejoin="round" aria-hidden="true">
-                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                        </svg>
-                        <span>{{ __('app.common.copy') }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+            </x-slot:actions>
+        </x-chat.user-message>
     </template>
 
     <template id="tpl-assistant-message">
-        <div class="flex gap-3 items-start mb-6 group">
-            <div class="shrink-0 mt-0.5 w-7 h-7 rounded-full bg-black dark:bg-white flex items-center justify-center"
-                aria-hidden="true">
-                <span class="text-white dark:text-black font-semibold text-xs select-none">C</span>
-            </div>
-            <div class="flex-1 min-w-0">
-                <div data-slot="content" class="prose-chat text-sm text-black dark:text-white leading-relaxed"></div>
-                <div class="mt-2 h-5">
-                    <button
-                        class="copy-msg-btn cursor-pointer flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors opacity-0 group-hover:opacity-100"
-                        data-text="" title="{{ __('app.common.copy') }}">
-                        {{-- Copy icon --}}
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                            stroke-linejoin="round" aria-hidden="true">
-                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                        </svg>
-                        <span>{{ __('app.common.copy') }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+        <x-chat.assistant-message>
+            <x-slot:actions>
+                <x-chat.message-action class="copy-msg-btn mt-1.5 -ml-1.5" data-text="">
+                    <x-icons.copy /> <span>{{ __('app.common.copy') }}</span>
+                </x-chat.message-action>
+            </x-slot:actions>
+        </x-chat.assistant-message>
     </template>
 
     <template id="tpl-error-message">
-        <div class="flex justify-center mb-4">
-            <div data-slot="text"
-                class="text-xs text-red-500 dark:text-red-400 px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800">
-            </div>
+        <div role="alert" class="rounded-md bg-surface px-4 py-3 text-[15px] text-danger wrap-anywhere">
+            <p data-slot="text"></p>
         </div>
     </template>
 
     <template id="tpl-conversation-item">
-        <button type="button"
-            class="cursor-pointer w-full text-left px-4 py-2.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors rounded"
-            data-conversation-id="">
-            <p data-slot="title" class="text-xs font-medium text-black dark:text-white truncate"></p>
-            <p data-slot="time" class="text-xs text-gray-400 dark:text-gray-500 mt-0.5"></p>
+        <button type="button" data-conversation-id=""
+            class="flex min-h-13 w-full flex-col justify-center rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-raised aria-[current=true]:bg-raised">
+            <span data-slot="title" class="w-full truncate text-[15px]"></span>
+            <span data-slot="time" class="text-[13px] text-muted"></span>
         </button>
     </template>
 
-    <template id="tpl-code-block">
-        <div class="chat-code-block">
-            <div class="chat-code-header">
-                <span class="chat-code-lang" data-slot="lang"></span>
-                <button class="copy-code-btn" data-code="" title="{{ __('app.common.copy_code') }}">
-                    {{-- Copy icon --}}
-                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                        stroke-linejoin="round" aria-hidden="true">
-                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                    </svg>
-                    <span>{{ __('app.common.copy') }}</span>
-                </button>
-            </div>
-            <pre class="chat-code-pre"><code class="hljs" data-slot="code"></code></pre>
-        </div>
+    <template id="tpl-no-conversations">
+        <p class="px-2.5 text-[15px] text-muted">{{ __('app.chat.no_previous_chats') }}</p>
     </template>
 
-    {{-- Small templates for dynamic icon/text swaps --}}
-    <template id="tpl-icon-check">
-        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="20 6 9 17 4 12" />
-        </svg>
-    </template>
-    <template id="tpl-copied-text">{{ __('app.common.copied') }}</template>
+    <template id="tpl-turn-counter-text">{{ __('app.chat.turn_counter') }}</template>
+    <template id="tpl-session-expired">{{ __('app.chat.session_expired') }}</template>
+
+    <x-chat.templates />
 @endsection

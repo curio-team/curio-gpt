@@ -1,14 +1,7 @@
-import 'highlight.js/styles/atom-one-dark.min.css';
-import { cloneTemplate, renderMarkdown } from './markdown';
-
-// ─── Icons & labels from templates ───────────────────────────────────────────
-function getCheckIconHtml() {
-    return document.getElementById('tpl-icon-check')?.innerHTML?.trim() ?? '✓';
-}
-function getCopiedText() {
-    const t = document.getElementById('tpl-copied-text');
-    return (t?.content?.textContent ?? 'Copied!').trim();
-}
+import { cloneTemplate, templateText } from './templates';
+import { flashCopied } from './clipboard';
+import { formatMoment } from './dates';
+import { renderMarkdown } from './markdown';
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
@@ -29,16 +22,6 @@ async function ensureCsrfCookie() {
     }
 }
 
-function flashCopied(btn) {
-    const orig = btn.innerHTML;
-    btn.innerHTML = getCheckIconHtml() + ' ' + getCopiedText();
-    btn.disabled = true;
-    setTimeout(() => {
-        btn.innerHTML = orig;
-        btn.disabled = false;
-    }, 2000);
-}
-
 // ─── Chat App ─────────────────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -50,13 +33,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const promptEl = document.getElementById('prompt');
     const messagesEl = document.getElementById('messages');
+    const messagesViewport = document.getElementById('messages-viewport');
     const sendBtn = document.getElementById('send-btn');
     const cancelEditBtn = document.getElementById('cancel-edit-btn');
+    const editNotice = document.getElementById('edit-notice');
     const chatContainer = document.querySelector('[data-agent-config-id]');
     const modelSelect = document.getElementById('model-select');
     const turnCounterEl = document.getElementById('turn-counter');
     const turnLimitBanner = document.getElementById('turn-limit-banner');
-    const turnLimitNewChatBtn = document.getElementById('turn-limit-new-chat-btn');
     const selectedAgentConfigId = chatContainer?.dataset.agentConfigId ?? null;
     const modelStorageKey = selectedAgentConfigId ? `model-select:${selectedAgentConfigId}` : null;
     const turnLimit = parseInt(chatContainer?.dataset.turnLimit ?? '0', 10);
@@ -188,15 +172,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setEditMode(active) {
         if (active) {
-            cancelEditBtn?.style.removeProperty('display');
+            editNotice?.style.removeProperty('display');
         } else {
-            cancelEditBtn?.style.setProperty('display', 'none');
+            editNotice?.style.setProperty('display', 'none');
         }
     }
 
     // ─ DOM helpers ────────────────────────────────────────────────────────────
     function scrollBottom() {
-        messagesEl.scrollTop = messagesEl.scrollHeight;
+        messagesViewport.scrollTop = messagesViewport.scrollHeight;
     }
 
     function addUserMessage(text, skipCountIncrement = false) {
@@ -222,12 +206,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function createAssistantBubble() {
+    /**
+     * @param {'thinking' | null} state The mark breathes for as long as there is a state, see assistant-mark.blade.php.
+     */
+    function createAssistantBubble(state = null) {
         const el = cloneTemplate('tpl-assistant-message');
+
+        if (state) { el.dataset.state = state; }
+
         messagesEl.appendChild(el);
+        scrollBottom();
+
         return {
             el,
-            contentEl: el.querySelector('[data-slot="content"]') || el.querySelector('.prose-chat'),
+            contentEl: el.querySelector('[data-slot="content"]'),
             copyBtn: el.querySelector('.copy-msg-btn'),
         };
     }
@@ -243,6 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ─ Loading state ───────────────────────────────────────────────────────────
     function setLoading(loading) {
         isStreaming = loading;
+        messagesEl.setAttribute('aria-busy', String(loading));
         sendBtn.disabled = loading || (turnLimit > 0 && userTurnCount >= turnLimit);
         promptEl.focus();
     }
@@ -251,25 +244,16 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateTurnCounter() {
         if (!turnLimit || turnLimit <= 0) { return; }
 
-        const tpl = document.getElementById('tpl-turn-counter-text');
-        const pattern = tpl?.content?.textContent?.trim() ?? ':used / :limit messages';
-        const text = pattern.replace(':used', String(userTurnCount)).replace(':limit', String(turnLimit));
+        const remaining = turnLimit - userTurnCount;
 
         if (turnCounterEl) {
-            turnCounterEl.textContent = text;
-            turnCounterEl.style.removeProperty('display');
-
-            const remaining = turnLimit - userTurnCount;
-            if (remaining <= 5 && remaining > 0) {
-                turnCounterEl.classList.add('text-amber-500', 'dark:text-amber-400');
-                turnCounterEl.classList.remove('text-gray-400', 'dark:text-gray-500');
-            } else {
-                turnCounterEl.classList.remove('text-amber-500', 'dark:text-amber-400');
-                turnCounterEl.classList.add('text-gray-400', 'dark:text-gray-500');
-            }
+            turnCounterEl.textContent = templateText('tpl-turn-counter-text')
+                .replace(':used', String(userTurnCount))
+                .replace(':limit', String(turnLimit));
+            turnCounterEl.toggleAttribute('data-low', remaining <= 5);
         }
 
-        if (userTurnCount >= turnLimit) {
+        if (remaining <= 0) {
             lockChat();
         }
     }
@@ -282,11 +266,6 @@ document.addEventListener('DOMContentLoaded', () => {
     function unlockChat() {
         if (turnLimitBanner) { turnLimitBanner.style.setProperty('display', 'none'); }
         if (form) { form.style.removeProperty('display'); }
-        if (turnCounterEl) { turnCounterEl.style.setProperty('display', 'none'); }
-    }
-
-    if (turnLimitNewChatBtn) {
-        turnLimitNewChatBtn.addEventListener('click', startNewChat);
     }
 
     /**
@@ -323,7 +302,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const edit = pendingEdit;
         let branchFrom = null;
-        let assistantBubbleEl = null;
 
         if (pendingEdit) {
             branchFrom = {
@@ -335,6 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         addUserMessage(prompt);
+        const { el: assistantEl, contentEl, copyBtn } = createAssistantBubble('thinking');
         setLoading(true);
 
         try {
@@ -365,10 +344,10 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (!res.ok) {
-                rollbackTurn(prompt, edit, null);
+                rollbackTurn(prompt, edit, assistantEl);
 
                 if (res.status === 401) {
-                    addErrorMessage('Please log in to chat with the agent.');
+                    addErrorMessage(templateText('tpl-session-expired'));
                     return;
                 }
 
@@ -382,8 +361,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const { el: assistantEl, contentEl, copyBtn } = createAssistantBubble();
-            assistantBubbleEl = assistantEl;
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
@@ -425,6 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                         if (event.type === 'text_delta') {
                             rawText += event.delta;
+                            assistantEl.dataset.state = 'answering';
 
                             if (!rafPending) {
                                 rafPending = true;
@@ -450,12 +428,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // Final render, attach copy text, and track the message
+            delete assistantEl.dataset.state;
             contentEl.innerHTML = renderMarkdown(rawText);
             copyBtn.dataset.text = encodeURIComponent(rawText);
             chatMessages.push({ type: 'assistant', text: rawText, el: assistantEl });
             scrollBottom();
         } catch (err) {
-            rollbackTurn(prompt, edit, assistantBubbleEl);
+            rollbackTurn(prompt, edit, assistantEl);
             addErrorMessage(err?.message ?? 'Network error');
         } finally {
             setLoading(false);
@@ -464,33 +443,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ─ Conversations Sidebar ──────────────────────────────────────────────────
 
-    const newChatBtn = document.getElementById('new-chat-btn');
     const conversationsList = document.getElementById('conversations-list');
 
-    function relativeTime(dateStr) {
-        const date = new Date(dateStr);
-        const now = new Date();
-        const diffMins = Math.floor((now - date) / 60000);
-        const diffHours = Math.floor(diffMins / 60);
-        const diffDays = Math.floor(diffHours / 24);
-
-        if (diffMins < 1) { return 'just now'; }
-        if (diffMins < 60) { return `${diffMins}m ago`; }
-        if (diffHours < 24) { return `${diffHours}h ago`; }
-        if (diffDays < 7) { return `${diffDays}d ago`; }
-
-        return date.toLocaleDateString();
-    }
-
     function setActiveConversation(id) {
-        if (!conversationsList) { return; }
-
-        conversationsList.querySelectorAll('[data-conversation-id]').forEach((btn) => {
-            if (btn.dataset.conversationId === id) {
-                btn.classList.add('bg-black/5', 'dark:bg-white/5');
-            } else {
-                btn.classList.remove('bg-black/5', 'dark:bg-white/5');
-            }
+        conversationsList?.querySelectorAll('[data-conversation-id]').forEach((btn) => {
+            btn.setAttribute('aria-current', String(btn.dataset.conversationId === id));
         });
     }
 
@@ -527,10 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
         conversationsList.innerHTML = '';
 
         if (conversations.length === 0) {
-            const empty = document.createElement('p');
-            empty.className = 'px-4 py-4 text-xs text-gray-400 dark:text-gray-500 text-center';
-            empty.textContent = 'No previous chats.';
-            conversationsList.appendChild(empty);
+            conversationsList.appendChild(cloneTemplate('tpl-no-conversations'));
 
             return;
         }
@@ -541,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const titleEl = btn.querySelector('[data-slot="title"]');
             const timeEl = btn.querySelector('[data-slot="time"]');
             if (titleEl) { titleEl.textContent = conv.title; }
-            if (timeEl) { timeEl.textContent = relativeTime(conv.updated_at); }
+            if (timeEl) { timeEl.textContent = formatMoment(conv.updated_at); }
             btn.addEventListener('click', () => selectConversation(conv.id));
             conversationsList.appendChild(btn);
         });
@@ -599,13 +553,13 @@ document.addEventListener('DOMContentLoaded', () => {
         conversationId = null;
         userTurnCount = 0;
         unlockChat();
+        updateTurnCounter();
         setActiveConversation(null);
         promptEl.focus();
     }
 
-    if (newChatBtn) {
-        newChatBtn.addEventListener('click', startNewChat);
-    }
+    document.querySelectorAll('[data-new-chat]').forEach((btn) => btn.addEventListener('click', startNewChat));
 
+    updateTurnCounter();
     loadConversations();
 });

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgentConfig;
+use App\Models\User;
 use App\Services\SdApiService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -13,32 +15,38 @@ class ChatController extends Controller
 
     public function index(Request $request): View
     {
-        $user = $request->user();
-
-        if ($user->isTeacher()) {
-            $agents = AgentConfig::orderBy('name')->get(['id', 'name', 'description', 'image_path']);
-        } else {
-            $userGroupIds = $this->sdApiService->getPersonalGroupIds();
-
-            $agents = AgentConfig::orderBy('name')
-                ->get(['id', 'name', 'description', 'image_path', 'allowed_groups'])
-                ->filter(fn (AgentConfig $agent) => $agent->isAllowedForGroups($userGroupIds))
-                ->values();
-        }
+        $agents = $this->accessibleAgents($request->user());
 
         return view('index', compact('agents'));
     }
 
     public function show(Request $request, AgentConfig $agentConfig): View
     {
-        $user = $request->user();
+        $agents = $this->accessibleAgents($request->user());
 
-        if (! $user->isTeacher()) {
-            if (! $agentConfig->isAllowedForGroups($this->sdApiService->getPersonalGroupIds())) {
-                abort(403);
-            }
+        abort_unless($agents->contains($agentConfig), 403);
+
+        return view('chat', compact('agentConfig', 'agents'));
+    }
+
+    /**
+     * Teachers can chat with every agent, students only with those shared with one of their groups.
+     *
+     * @return Collection<int, AgentConfig>
+     */
+    private function accessibleAgents(User $user): Collection
+    {
+        $agents = AgentConfig::orderBy('name')
+            ->get(['id', 'name', 'description', 'image_path', 'allowed_groups']);
+
+        if ($user->isTeacher()) {
+            return $agents;
         }
 
-        return view('chat', compact('agentConfig'));
+        $userGroupIds = $this->sdApiService->getPersonalGroupIds();
+
+        return $agents
+            ->filter(fn (AgentConfig $agent) => $agent->isAllowedForGroups($userGroupIds))
+            ->values();
     }
 }

@@ -2,13 +2,19 @@
 
 return [
     'nav' => [
-        'manage_agents' => 'Assistenten beheren',
+        'home' => 'CurioGPT, startpagina',
+        'main' => 'Hoofdmenu',
+        'open_menu' => 'Menu openen',
+        'for_teachers' => 'Voor docenten',
+        'manage_agents' => 'Assistenten',
         'monitoring' => 'Monitoring',
+        'observations' => 'Observaties',
         'log_in' => 'Inloggen',
     ],
 
     'home' => [
         'title' => 'Welkom',
+        'headline' => 'Welke uitdaging ga jij aan?',
         'choose_agent' => 'Kies een assistent',
         'select_agent_to_start' => 'Selecteer een assistent om te beginnen met chatten.',
         'no_agents_available' => 'Er zijn nog geen assistenten voor je beschikbaar.',
@@ -17,7 +23,8 @@ return [
     'common' => [
         'copy' => 'Kopiëren',
         'copied' => 'Gekopieerd',
-        'copy_code' => 'Code kopiëren',
+        'code' => 'code',
+        'close' => 'Sluiten',
         'model' => 'Model',
         'message' => 'Bericht',
         'history' => 'Geschiedenis',
@@ -38,10 +45,20 @@ return [
         'no_agent' => 'Geen agent',
         'tokens' => 'tokens',
         'date' => 'Datum',
+        'today' => 'Vandaag',
+        'yesterday' => 'Gisteren',
         'price_missing' => 'Prijs ontbreekt',
     ],
 
     'chat' => [
+        'welcome' => 'Waar wil je mee beginnen?',
+        'thinking' => 'Denkt na',
+        'editing' => 'Je bewerkt een eerder bericht.',
+        'sidebar' => 'Assistenten en geschiedenis',
+        'messages' => 'Berichten',
+        'no_previous_chats' => 'Nog geen eerdere chats.',
+        'history_disabled' => 'De geschiedenis staat uit voor deze assistent.',
+        'session_expired' => 'Je bent uitgelogd. Laad de pagina opnieuw om weer in te loggen.',
         'start_new_chat' => 'Nieuwe chat starten',
         'ai_disclaimer' => 'AI maakt fouten. Deze AI kan niet op het internet zoeken en weet alleen wat het is getraind.',
         'turn_counter' => ':used / :limit berichten',
@@ -57,8 +74,6 @@ return [
             'no_agents_yet' => 'Nog geen assistenten. Maak er een om te beginnen.',
             'always_available' => 'Altijd beschikbaar',
             'delete_confirm' => 'Deze assistent verwijderen?',
-            'view_all_student_chats' => '→ Alle studentchats bekijken',
-            'observations' => 'Assistentobservaties',
             'revoke_history' => 'Geschiedenis intrekken',
             'revoke_history_confirm' => 'Weet je zeker dat je de gesprekshistorie voor studenten voor deze assistent wilt intrekken? Dit zal direct alle bestaande gesprekken voor studenten verbergen, maar docenten kunnen ze nog steeds bekijken.',
 
@@ -86,6 +101,7 @@ return [
             ],
 
             'form' => [
+                'sections' => 'Onderdelen',
                 'tabs' => [
                     'general' => 'Algemeen',
                     'access' => 'Toegang',
@@ -154,6 +170,14 @@ return [
             'title' => 'Monitoring van studentchats',
             'view_usage' => 'Gebruik bekijken',
             'no_chats_yet' => 'Nog geen chats.',
+            'no_chats_found' => 'Geen chats gevonden. Probeer een ander zoekwoord.',
+            'search_label' => 'Zoeken op student, assistent, onderwerp of bericht',
+            'search' => 'Zoeken',
+            'clear_search' => 'Wissen',
+            'student' => 'Student',
+            'conversation' => 'Gesprek',
+            'agent' => 'Assistent',
+            'last_active' => 'Laatst actief',
             'show' => [
                 'page_title' => 'Chat - :student',
                 'back' => 'Terug naar chats',
@@ -163,7 +187,6 @@ return [
 
         'observations' => [
             'title' => 'Assistentobservaties',
-            'view_chats' => 'Chats bekijken',
             'no_observations_yet' => 'Nog geen observaties.',
             'back' => 'Terug naar observaties',
             'view_related_conversation' => 'Gerelateerd gesprek bekijken',

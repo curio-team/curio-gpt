@@ -55,5 +55,5 @@ test('chat search highlights do not break escaping', function () {
         ->get(route('teacher.chats.index', ['q' => '<b>']))
         ->assertOk()
         ->assertDontSee('<b>bold</b>', false)
-        ->assertSee('<mark class="bg-yellow-200 dark:bg-yellow-600/40 px-0.5 rounded">&lt;b&gt;</mark>', false);
+        ->assertSee('>&lt;b&gt;</mark>', false);
 });

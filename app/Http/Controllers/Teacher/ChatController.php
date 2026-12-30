@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ChatController extends Controller
@@ -38,9 +39,11 @@ class ChatController extends Controller
                     ->limit(1);
             }, 'match_message');
 
-            // Filter conversations by title or any matching message content
+            // Filter conversations by title, student, agent or any matching message content
             $query->where(function ($w) use ($like) {
                 $w->where('c.title', 'like', $like)
+                    ->orWhere('u.name', 'like', $like)
+                    ->orWhere('ac.name', 'like', $like)
                     ->orWhereExists(function ($sq) use ($like) {
                         $sq->select(DB::raw(1))
                             ->from('agent_conversation_messages as m2')
@@ -53,9 +56,14 @@ class ChatController extends Controller
         $conversations = $query
             ->orderByDesc('c.updated_at')
             ->paginate(30)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(function (object $conversation) use ($search): object {
+                $conversation->excerpt = $this->excerpt($conversation->match_message ?? null, $search);
 
-        return view('teacher.chats.index', compact('conversations'));
+                return $conversation;
+            });
+
+        return view('teacher.chats.index', compact('conversations', 'search'));
     }
 
     public function show(string $conversationId): View
@@ -81,5 +89,17 @@ class ChatController extends Controller
             ->get(['role', 'content', 'created_at']);
 
         return view('teacher.chats.show', compact('conversation', 'messages'));
+    }
+
+    /**
+     * Returns the part of the message around the search term, to show why a conversation was found.
+     */
+    private function excerpt(?string $message, string $search): ?string
+    {
+        if ($message === null) {
+            return null;
+        }
+
+        return Str::excerpt(Str::squish($message), $search, ['radius' => 80]);
     }
 }

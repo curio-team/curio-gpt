@@ -56,7 +56,7 @@ To get started with Curio GPT, follow these steps:
 8. Run the development server:
 
     ```bash
-    composer run dev
+    composer dev
     ```
 
 Access the application at `http://127.0.0.1:8000` and start configuring your AI assistant!

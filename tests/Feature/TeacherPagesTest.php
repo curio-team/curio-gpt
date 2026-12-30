@@ -1,0 +1,151 @@
+<?php
+
+use App\Models\AgentConfig;
+use App\Models\AgentObservation;
+use App\Models\User;
+use App\Services\OpenAiModelService;
+use App\Services\SdApiService;
+
+beforeEach(function () {
+    $this->teacher = User::factory()->teacher()->create();
+    $this->student = User::factory()->student()->create(['name' => 'Noor Bakker']);
+    $this->agentConfig = AgentConfig::factory()->create(['name' => 'Rekenmaatje', 'allowed_groups' => [1]]);
+
+    $sdApiService = Mockery::mock(SdApiService::class)->makePartial();
+    $sdApiService->shouldReceive('getGroups')->andReturn([['id' => 1, 'name' => 'SD 1A']]);
+    $this->app->instance(SdApiService::class, $sdApiService);
+
+    $this->mock(OpenAiModelService::class)->shouldReceive('listChatModels')->andReturn(['gpt-4o']);
+
+    $this->actingAs($this->teacher);
+});
+
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function createObservation(User $user, AgentConfig $agentConfig, array $attributes = []): AgentObservation
+{
+    $observation = new AgentObservation;
+    $observation->forceFill([
+        'agent_config_id' => $agentConfig->id,
+        'user_id' => $user->id,
+        'category' => 'Slimme vraag',
+        'content' => 'Vraagt waarom je een wachtwoord hasht.',
+        ...$attributes,
+    ])->save();
+
+    return $observation;
+}
+
+test('teacher pages render without any data', function (string $route) {
+    $this->get(route($route))->assertSuccessful();
+})->with([
+    'teacher.agents.index',
+    'teacher.agents.create',
+    'teacher.chats.index',
+    'teacher.observations.index',
+    'teacher.usage.index',
+]);
+
+test('the agent form shows the stored settings', function () {
+    $this->agentConfig->update([
+        'attachments' => [['id' => 'abc', 'name' => 'lesbrief.pdf', 'mime' => 'application/pdf', 'size' => 2048]],
+    ]);
+
+    $this->get(route('teacher.agents.edit', $this->agentConfig))
+        ->assertSuccessful()
+        ->assertSee('value="Rekenmaatje"', false)
+        ->assertSee('SD 1A')
+        ->assertSee('lesbrief.pdf')
+        ->assertSee('id="agent-attachment-delete-abc"', false);
+});
+
+test('the agent form opens on the tab with a validation error', function (string $field, string $tab) {
+    $this->from(route('teacher.agents.edit', $this->agentConfig))
+        ->followingRedirects()
+        ->put(route('teacher.agents.update', $this->agentConfig), [
+            'name' => 'Rekenmaatje',
+            'instructions' => 'Help met rekenen.',
+            'is_enabled' => '1',
+            'history_is_disabled' => '0',
+            'turn_limit' => '25',
+            'monitoring_is_enabled' => '1',
+            $field => str_repeat('9', 60000),
+        ])
+        ->assertSuccessful()
+        ->assertSee("x-data=\"{ tab: '{$tab}' }\"", false)
+        ->assertSee("id=\"{$field}-error\"", false);
+})->with([
+    'general' => ['name', 'general'],
+    'access' => ['turn_limit', 'access'],
+    'monitoring' => ['monitoring_model', 'monitoring'],
+]);
+
+test('chats can be found by student, agent, title and message', function (string $search) {
+    $conversationId = createConversation($this->student, $this->agentConfig, ['title' => 'Btw uitrekenen']);
+    createConversationMessage($conversationId, $this->student, 'user', 'Hoe reken ik procenten uit?');
+
+    $otherStudent = User::factory()->student()->create(['name' => 'Daan Visser']);
+    $otherConversationId = createConversation($otherStudent, null, ['title' => 'Iets anders']);
+
+    $this->get(route('teacher.chats.index', ['q' => $search]))
+        ->assertSuccessful()
+        ->assertSee(route('teacher.chats.show', $conversationId))
+        ->assertDontSee(route('teacher.chats.show', $otherConversationId));
+})->with(['bakker', 'rekenmaat', 'btw', 'procenten']);
+
+test('search results mark the search term without rendering html from students', function () {
+    $conversationId = createConversation($this->student, $this->agentConfig, ['title' => 'Vraag over HTML']);
+    createConversationMessage($conversationId, $this->student, 'user', 'Wat doet <script>alert(1)</script> hier?');
+
+    $this->get(route('teacher.chats.index', ['q' => '<script>']))
+        ->assertSuccessful()
+        ->assertSee('&lt;script&gt;</mark>alert(1)&lt;/script&gt;', false)
+        ->assertDontSee('<script>alert(1)', false);
+});
+
+test('a search without results says so', function () {
+    createConversation($this->student, $this->agentConfig);
+
+    $this->get(route('teacher.chats.index', ['q' => 'bestaat niet']))
+        ->assertSuccessful()
+        ->assertSee(__('app.teacher.chats.no_chats_found'));
+});
+
+test('a chat transcript shows both sides of the conversation', function () {
+    $conversationId = createConversation($this->student, $this->agentConfig);
+    createConversationMessage($conversationId, $this->student, 'user', 'Wat is 21% van 80?', id: '1');
+    createConversationMessage($conversationId, $this->student, 'assistant', 'Dat is **16,80**.', id: '2');
+
+    $this->get(route('teacher.chats.show', $conversationId))
+        ->assertSuccessful()
+        ->assertSeeInOrder(['Noor Bakker', 'Wat is 21% van 80?', 'Dat is **16,80**.']);
+});
+
+test('the observation list opens on the most recent observation', function () {
+    createObservation($this->student, $this->agentConfig, ['created_at' => now()->subHour()]);
+    $latest = createObservation($this->student, $this->agentConfig);
+
+    $this->get(route('teacher.observations.index'))
+        ->assertSuccessful()
+        ->assertViewHas('selectedId', $latest->id);
+});
+
+test('an observation opens on the page of the list that contains it', function () {
+    $oldest = createObservation($this->student, $this->agentConfig, ['created_at' => now()->subDay()]);
+
+    // Observations of the same moment make sure the order does not depend on the time alone.
+    foreach (range(1, 30) as $ignored) {
+        createObservation($this->student, $this->agentConfig, ['created_at' => now()->startOfHour()]);
+    }
+
+    $this->get(route('teacher.observations.show', $oldest->id))
+        ->assertSuccessful()
+        ->assertViewHas('selectedId', $oldest->id)
+        ->assertViewHas('observations', fn ($observations) => $observations->currentPage() === 2
+            && $observations->contains('id', $oldest->id));
+});
+
+test('an unknown observation is not found', function () {
+    $this->get(route('teacher.observations.show', 'unknown'))->assertNotFound();
+});

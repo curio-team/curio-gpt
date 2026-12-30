@@ -1,19 +1,12 @@
 import { marked } from 'marked';
 import hljs from 'highlight.js';
+import { cloneTemplate } from './templates';
 
 // ─── Shared, XSS-safe markdown rendering ─────────────────────────────────────
 // Chat content is written by students and by the AI (which students can steer),
 // so the rendered HTML must never contain raw HTML or script-capable URLs.
 
 const SAFE_URL_PROTOCOLS = ['http', 'https', 'mailto'];
-
-export function cloneTemplate(id) {
-    const tpl = document.getElementById(id);
-    if (!tpl || !tpl.content || !tpl.content.firstElementChild) {
-        throw new Error(`Missing template: ${id}`);
-    }
-    return tpl.content.firstElementChild.cloneNode(true);
-}
 
 export function escapeHtml(text) {
     return String(text)
@@ -87,7 +80,7 @@ const renderer = {
             return el.outerHTML;
         } catch (e) {
             // Fallback minimal HTML if template missing
-            return `<pre class="chat-code-pre"><code class="hljs language-${validLang}">${highlighted}</code></pre>`;
+            return `<pre><code class="hljs language-${validLang}">${highlighted}</code></pre>`;
         }
     },
 };

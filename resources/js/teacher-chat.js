@@ -1,23 +1,5 @@
-import 'highlight.js/styles/atom-one-dark.min.css';
+import { flashCopied } from './clipboard';
 import { renderMarkdown } from './markdown';
-
-function getCheckIconHtml() {
-    return document.getElementById('tpl-icon-check')?.innerHTML?.trim() ?? '✓';
-}
-function getCopiedText() {
-    const t = document.getElementById('tpl-copied-text');
-    return (t?.content?.textContent ?? 'Copied!').trim();
-}
-
-function flashCopied(btn) {
-    const orig = btn.innerHTML;
-    btn.innerHTML = getCheckIconHtml() + ' ' + getCopiedText();
-    btn.disabled = true;
-    setTimeout(() => {
-        btn.innerHTML = orig;
-        btn.disabled = false;
-    }, 2000);
-}
 
 // ─── Bootstrap ───────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {

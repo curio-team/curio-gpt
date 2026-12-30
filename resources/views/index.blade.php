@@ -2,41 +2,50 @@
 
 @section('title', __('app.home.title') . ' - ' . config('app.name', 'CurioGPT'))
 
+@push('head')
+    @vite(['resources/js/sphere.js'])
+@endpush
+
+@section('header')
+    <x-site-header class="border-transparent" />
+@endsection
+
 @section('content')
-    <div class="flex flex-col items-center justify-center flex-1 px-4 py-12">
+    <canvas data-sphere aria-hidden="true" class="absolute inset-0 -z-10 size-full text-bright"></canvas>
 
-        <h1 class="text-2xl font-semibold text-black dark:text-white mb-2">{{ __('app.home.choose_agent') }}</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mb-8">{{ __('app.home.select_agent_to_start') }}</p>
-
-        @if ($agents->isEmpty())
-            <p class="text-sm text-gray-400 dark:text-gray-500">{{ __('app.home.no_agents_available') }}</p>
-        @else
-            <div class="flex flex-wrap justify-center gap-3 max-w-2xl w-full">
-                @foreach ($agents as $agent)
-                    <a href="{{ route('chat.show', $agent) }}"
-                        class="group flex flex-col items-center gap-2 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-neutral-900 p-3 text-center hover:border-black/30 dark:hover:border-white/30 hover:shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/15 w-80">
-
-                        @if ($agent->image_url)
-                            <img src="{{ $agent->image_url }}" alt="{{ $agent->name }}"
-                                class="w-12 h-12 rounded-lg object-cover shrink-0">
-                        @else
-                            <div
-                                class="w-12 h-12 rounded-lg bg-black/5 dark:bg-white/10 flex items-center justify-center shrink-0">
-                                <span
-                                    class="text-lg font-semibold text-black/40 dark:text-white/40 select-none">{{ strtoupper(substr($agent->name, 0, 1)) }}</span>
-                            </div>
-                        @endif
-
-                        <p class="text-xs font-medium text-black dark:text-white truncate w-full">{{ $agent->name }}</p>
-
-                        @if ($agent->description)
-                            <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">{{ $agent->description }}</p>
-                        @endif
-
-                    </a>
-                @endforeach
-            </div>
-        @endif
-
+    <div class="flex flex-1 flex-col justify-center gap-4 px-5 pt-76 pb-8 md:px-10 md:py-8">
+        <h1 class="max-w-[8.6em] text-[clamp(2.375rem,4.4vw,4rem)] leading-[1.05] font-semibold tracking-tight">
+            {{ __('app.home.headline') }}
+        </h1>
+        <p class="text-lg text-muted">
+            {{ $agents->isEmpty() ? __('app.home.no_agents_available') : __('app.home.select_agent_to_start') }}
+        </p>
     </div>
+
+    @if ($agents->isNotEmpty())
+        <ul aria-label="{{ __('app.home.choose_agent') }}"
+            class="grid grid-cols-[repeat(auto-fit,minmax(min(15rem,100%),1fr))] gap-4 px-5 pb-12 md:px-10">
+            @foreach ($agents as $agent)
+                <li class="flex">
+                    <a href="{{ route('chat.show', $agent) }}"
+                        class="group flex w-full flex-col justify-between gap-3 rounded-md bg-raised px-5 py-5 transition-colors duration-200 hover:bg-deep focus-visible:bg-deep md:min-h-34">
+                        <span
+                            class="flex items-center gap-3 text-xl leading-tight font-semibold transition-colors duration-200 group-hover:text-bright group-focus-visible:text-bright">
+                            @if ($agent->image_url)
+                                <img src="{{ $agent->image_url }}" alt="" class="size-9 shrink-0 rounded-md object-cover">
+                            @endif
+                            <span class="min-w-0 flex-1 wrap-anywhere">{{ $agent->name }}</span>
+                            <x-icons.arrow class="text-bright" />
+                        </span>
+                        @if ($agent->description)
+                            <span
+                                class="leading-snug text-muted transition-colors duration-200 group-hover:text-white group-focus-visible:text-white">
+                                {{ $agent->description }}
+                            </span>
+                        @endif
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 @endsection
