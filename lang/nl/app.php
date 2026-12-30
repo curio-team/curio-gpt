@@ -25,6 +25,7 @@ return [
         'invitation' => 'CurioGPT is open source en jij mag meebouwen. Meld een bug, deel een idee of stuur zelf een pull request.',
         'contribute_on_github' => 'Bouw mee op GitHub',
         'report_issue' => 'Meld een bug of idee',
+        'privacy' => 'Privacy',
     ],
 
     'common' => [

@@ -3,13 +3,14 @@
 use App\Models\AgentConfig;
 use App\Models\User;
 
-test('every page says who made the app and links to the repository', function (Closure $url, int $status) {
+test('every page says who made the app and links to the repository and privacy policy', function (Closure $url, int $status) {
     $this->actingAs(User::factory()->teacher()->create())
         ->get($url())
         ->assertStatus($status)
         ->assertSee(__('app.about.made_by'))
         ->assertSee(__('app.about.contribute_on_github'))
-        ->assertSee('href="https://github.com/curio-team/curio-gpt"', false);
+        ->assertSee('href="https://github.com/curio-team/curio-gpt"', false)
+        ->assertSee('href="'.route('privacy').'"', false);
 })->with([
     'start page' => [fn () => route('home'), 200],
     'chat' => [fn () => route('chat.show', AgentConfig::factory()->create()), 200],

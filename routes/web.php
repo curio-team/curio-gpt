@@ -13,6 +13,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/{agentConfig}', [ChatController::class, 'show'])->name('chat.show');
 });
 
+Route::view('/privacy', 'privacy')->name('privacy');
+
 Route::get('/login', function () {
     return redirect('/sdclient/redirect');
 })->name('login');

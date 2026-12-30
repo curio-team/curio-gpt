@@ -25,6 +25,7 @@ return [
         'invitation' => 'CurioGPT is open source and you can help build it. Report a bug, share an idea or send a pull request.',
         'contribute_on_github' => 'Contribute on GitHub',
         'report_issue' => 'Report a bug or idea',
+        'privacy' => 'Privacy',
     ],
 
     'common' => [

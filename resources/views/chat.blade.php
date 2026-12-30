@@ -68,7 +68,12 @@
 
             <div class="border-t border-line px-2.5 pt-3 text-[13px] text-muted">
                 <p class="text-pretty">{{ __('app.about.made_by') }}</p>
-                {{-- Opens in a new tab, because a chat without history is lost when leaving the page. --}}
+                {{-- These open in a new tab, because a chat without history is lost when leaving the page. --}}
+                <a href="{{ route('privacy') }}" target="_blank" rel="noopener"
+                    class="flex min-h-11 items-center transition-colors hover:text-ink">
+                    {{ __('app.about.privacy') }}
+                    <span class="sr-only">({{ __('app.common.opens_in_new_tab') }})</span>
+                </a>
                 <a href="{{ config('app.repository_url') }}" target="_blank" rel="noopener"
                     class="flex min-h-11 items-center gap-2 transition-colors hover:text-ink">
                     <x-icons.github class="size-4" />

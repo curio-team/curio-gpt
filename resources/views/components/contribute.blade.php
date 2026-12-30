@@ -16,5 +16,8 @@
             class="inline-flex min-h-11 items-center transition-colors hover:text-ink">
             {{ __('app.about.report_issue') }}
         </a>
+        <a href="{{ route('privacy') }}" class="inline-flex min-h-11 items-center transition-colors hover:text-ink">
+            {{ __('app.about.privacy') }}
+        </a>
     </div>
 </footer>
