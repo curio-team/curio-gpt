@@ -58,6 +58,9 @@ jobs:
 
       - name: Run JavaScript Tests
         run: npm test
+        env:
+          # Vitest loads the Vite config in serve mode, which laravel-vite-plugin refuses in CI.
+          LARAVEL_BYPASS_ENV_CHECK: '1'
 
       - name: Run Tests
         run: ./vendor/bin/pest
