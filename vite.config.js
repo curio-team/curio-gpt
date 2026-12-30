@@ -18,6 +18,9 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    test: {
+        include: ['resources/js/**/*.test.js'],
+    },
     server: {
         cors: true,
         watch: {

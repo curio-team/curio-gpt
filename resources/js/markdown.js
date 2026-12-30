@@ -40,7 +40,19 @@ function titleAttribute(title) {
     return title ? ` title="${escapeHtml(title)}"` : '';
 }
 
+// Matches an HTML entity whose ampersand was escaped, so it can be restored instead of shown literally.
+const ESCAPED_ENTITY = /&amp;(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);/g;
+
 const renderer = {
+    // marked outputs text inside <code>, <pre>, <kbd> and <script> unescaped, because it expects
+    // the surrounding raw HTML to be kept. That HTML is escaped here, so the text must be as well.
+    text(token) {
+        if (token.tokens) {
+            return this.parser.parseInline(token.tokens);
+        }
+
+        return escapeHtml(token.text).replace(ESCAPED_ENTITY, '&$1;');
+    },
     html({ text }) {
         return escapeHtml(text);
     },
