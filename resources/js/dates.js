@@ -11,6 +11,22 @@ function startOfDay(date) {
 }
 
 /**
+ * Describe a coming moment within a sentence: "morgen, 00:00", "maandag, 00:00" or "1 februari 2027".
+ */
+export function formatUpcoming(value, now = new Date()) {
+    const date = new Date(value);
+    const daysAhead = Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS);
+
+    if (daysAhead >= 7) {
+        return fullDate.format(date);
+    }
+
+    const day = daysAhead <= 1 ? relativeDay.format(Math.max(daysAhead, 0), 'day') : weekday.format(date);
+
+    return `${day}, ${time.format(date)}`;
+}
+
+/**
  * Describe a moment the way people refer to it: "Vandaag, 09:20", "Maandag, 10:40" or "3 november 2026".
  */
 export function formatMoment(value, now = new Date()) {

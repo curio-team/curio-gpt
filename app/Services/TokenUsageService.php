@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -279,6 +280,43 @@ class TokenUsageService
             'first_usage_at' => $firstUsageAt?->toDateTimeString(),
             'last_usage_at' => $lastUsageAt?->toDateTimeString(),
         ];
+    }
+
+    /**
+     * Total tokens used since the given moment, per user and per model as reported by the provider.
+     * Covers one user when given, otherwise every student.
+     *
+     * @return array<string, array<string, int>>
+     */
+    public function tokensByModelSince(CarbonInterface $since, ?string $userId = null): array
+    {
+        $totals = [];
+
+        DB::table('agent_conversation_messages as m')
+            ->where('m.role', 'assistant')
+            ->where('m.created_at', '>=', $since)
+            ->when(
+                $userId !== null,
+                fn ($query) => $query->where('m.participant_id', $userId),
+                fn ($query) => $query
+                    ->join('users as u', 'm.participant_id', '=', 'u.id')
+                    ->whereNotIn('u.type', ['teacher', 'admin']),
+            )
+            ->select(['m.id', 'm.participant_id', 'm.usage', 'm.meta', 'm.agent'])
+            ->orderBy('m.id')
+            ->chunk(1000, function ($rows) use (&$totals) {
+                foreach ($rows as $row) {
+                    $usage = $this->parseUsage((string) $row->usage);
+                    if ($usage['total'] <= 0) {
+                        continue;
+                    }
+
+                    $model = $this->parseModel((string) $row->usage, (string) $row->meta, (string) $row->agent);
+                    $totals[$row->participant_id][$model] = ($totals[$row->participant_id][$model] ?? 0) + $usage['total'];
+                }
+            });
+
+        return $totals;
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Jobs\RunMonitoringAgent;
 use App\Models\AgentConfig;
 use App\Models\User;
 use App\Services\SdApiService;
+use App\Services\UsageLimitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,10 @@ use Throwable;
 
 class CustomAgentController extends Controller
 {
-    public function __construct(private readonly SdApiService $sdApiService) {}
+    public function __construct(
+        private readonly SdApiService $sdApiService,
+        private readonly UsageLimitService $usageLimits,
+    ) {}
 
     public function agents(Request $request): JsonResponse
     {
@@ -81,6 +85,16 @@ class CustomAgentController extends Controller
             $this->ensureConversationIsAccessible($request->user(), $sourceConversationId, $agentConfig);
         }
 
+        $selectedModel = $agentConfig->resolveModel($validated['model'] ?? null);
+
+        if ($this->usageLimits->isExhausted($request->user(), $selectedModel)) {
+            return response()->json([
+                'type' => 'usage_limit',
+                'message' => __('app.chat.usage.limit_reached', ['model' => $selectedModel]),
+                'usage' => $this->usageLimits->summary($request->user(), $agentConfig->selectableModels()),
+            ], 429);
+        }
+
         $agent = (new CustomAgent($agentConfig->instructions))
             ->forUser($request->user());
 
@@ -102,7 +116,7 @@ class CustomAgentController extends Controller
         }
 
         if ($existingUserTurns >= $agentConfig->turn_limit) {
-            return response()->json(['message' => 'Turn limit reached.'], 429);
+            return response()->json(['type' => 'turn_limit', 'message' => 'Turn limit reached.'], 429);
         }
 
         $branchedConversationId = null;
@@ -121,7 +135,6 @@ class CustomAgentController extends Controller
         }
 
         $agentConfigId = $agentConfig->id;
-        $selectedModel = $agentConfig->resolveModel($validated['model'] ?? null);
 
         $attachments = collect($agentConfig->attachments ?? [])
             ->pluck('provider_file_id')
@@ -136,10 +149,15 @@ class CustomAgentController extends Controller
             attachments: $attachments,
         );
 
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
         $userPrompt = $validated['prompt'];
+        $selectableModels = $agentConfig->selectableModels();
 
-        return response()->stream(function () use ($stream, $agentConfigId, $userId, $userPrompt, $branchedConversationId) {
+        return response()->stream(function () use ($stream, $agentConfigId, $user, $userId, $userPrompt, $branchedConversationId, $selectableModels) {
+            // Usage is stored when the response completes. Closing the page early must not make a response free.
+            ignore_user_abort(true);
+
             $conversationId = null;
 
             $stream->then(function ($response) use (&$conversationId, $agentConfigId, $userId, $userPrompt) {
@@ -187,6 +205,13 @@ class CustomAgentController extends Controller
                 yield 'data: '.json_encode([
                     'type' => 'conversation_id',
                     'conversation_id' => $conversationId,
+                ])."\n\n";
+            }
+
+            if ($this->usageLimits->appliesTo($user)) {
+                yield 'data: '.json_encode([
+                    'type' => 'usage',
+                    'usage' => $this->usageLimits->summary($user, $selectableModels),
                 ])."\n\n";
             }
 

@@ -1,7 +1,11 @@
 import { cloneTemplate, templateText } from './templates';
 import { flashCopied } from './clipboard';
-import { formatMoment } from './dates';
+import { formatMoment, formatUpcoming } from './dates';
 import { renderMarkdown } from './markdown';
+import { allowanceFor, allowanceState, fillPlaceholders, hasOtherModelLeft } from './usage';
+
+/** While the student is out of tokens, check this often whether a teacher gave more. */
+const USAGE_POLL_MS = 30_000;
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
@@ -41,12 +45,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const modelSelect = document.getElementById('model-select');
     const turnCounterEl = document.getElementById('turn-counter');
     const turnLimitBanner = document.getElementById('turn-limit-banner');
+    const usageMeterEl = document.getElementById('usage-meter');
+    const usageLimitBanner = document.getElementById('usage-limit-banner');
+    const compactNumber = new Intl.NumberFormat(document.documentElement.lang, { notation: 'compact', maximumFractionDigits: 1 });
+    const fullNumber = new Intl.NumberFormat(document.documentElement.lang);
     const selectedAgentConfigId = chatContainer?.dataset.agentConfigId ?? null;
     const modelStorageKey = selectedAgentConfigId ? `model-select:${selectedAgentConfigId}` : null;
     const turnLimit = parseInt(chatContainer?.dataset.turnLimit ?? '0', 10);
     let conversationId = null;
     let isStreaming = false;
     let userTurnCount = 0;
+    let turnLocked = false;
+    let usagePollTimer = null;
+
+    /**
+     * What the student used and has left per model, see usage.js. Kept up to date by the server.
+     */
+    let usage = JSON.parse(chatContainer?.dataset.usage || 'null');
 
     /**
      * Tracks all rendered messages in order: [{type, text, el}]
@@ -75,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         modelSelect.addEventListener('change', () => {
             localStorage.setItem(modelStorageKey, modelSelect.value);
+            renderUsage();
         });
     }
 
@@ -259,14 +275,136 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function lockChat() {
-        if (turnLimitBanner) { turnLimitBanner.style.removeProperty('display'); }
-        if (form) { form.style.setProperty('display', 'none'); }
+        turnLocked = true;
+        renderComposer();
     }
 
     function unlockChat() {
-        if (turnLimitBanner) { turnLimitBanner.style.setProperty('display', 'none'); }
-        if (form) { form.style.removeProperty('display'); }
+        turnLocked = false;
+        renderComposer();
     }
+
+    function setVisible(el, visible) {
+        if (!el) { return; }
+
+        if (visible) {
+            el.style.removeProperty('display');
+        } else {
+            el.style.setProperty('display', 'none');
+        }
+    }
+
+    /**
+     * Show the message box, or the reason why the student cannot send a message right now.
+     * Being out of tokens goes first: a new chat does not help with that.
+     */
+    function renderComposer() {
+        const outOfTokens = allowanceState(allowanceFor(usage, modelSelect?.value)) === 'exhausted';
+
+        setVisible(usageLimitBanner, outOfTokens);
+        setVisible(turnLimitBanner, turnLocked && !outOfTokens);
+        setVisible(form, !turnLocked && !outOfTokens);
+    }
+
+    // ─ Usage limit helpers ─────────────────────────────────────────────────────
+    function setUsage(newUsage) {
+        if (!newUsage || !Array.isArray(newUsage.models)) { return; }
+
+        usage = newUsage;
+        renderUsage();
+    }
+
+    function renderUsage() {
+        const allowance = allowanceFor(usage, modelSelect?.value);
+        const state = allowanceState(allowance);
+
+        if (usageMeterEl) {
+            usageMeterEl.hidden = state === 'unlimited';
+        }
+
+        if (state !== 'unlimited') {
+            const when = formatUpcoming(usage.resets_at);
+            const meter = usageMeterEl?.querySelector('[data-slot="meter"]');
+            const bar = usageMeterEl?.querySelector('[data-slot="bar"]');
+            const label = usageMeterEl?.querySelector('[data-slot="label"]');
+
+            if (usageMeterEl) {
+                usageMeterEl.dataset.state = state;
+                usageMeterEl.title = [
+                    fillPlaceholders(templateText('tpl-usage-details'), {
+                        used: fullNumber.format(allowance.used),
+                        limit: fullNumber.format(allowance.limit),
+                        model: allowance.model,
+                    }),
+                    allowance.granted > 0
+                        ? fillPlaceholders(templateText('tpl-usage-details-granted'), { granted: fullNumber.format(allowance.granted) })
+                        : '',
+                ].join(' ').trim();
+            }
+
+            if (meter) {
+                meter.setAttribute('aria-valuenow', String(allowance.percentage));
+                meter.setAttribute('aria-label', fillPlaceholders(templateText('tpl-usage-meter-label'), { model: allowance.model }));
+            }
+
+            if (bar) { bar.style.width = `${allowance.percentage}%`; }
+
+            if (label) {
+                label.textContent = fillPlaceholders(templateText('tpl-usage-counter'), {
+                    used: compactNumber.format(allowance.used),
+                    limit: compactNumber.format(allowance.limit),
+                    when,
+                });
+            }
+
+            if (usageLimitBanner && state === 'exhausted') {
+                const detail = [fillPlaceholders(templateText('tpl-usage-limit-detail'), { when })];
+
+                if (hasOtherModelLeft(usage, allowance.model)) {
+                    detail.push(templateText('tpl-usage-switch-model'));
+                }
+
+                usageLimitBanner.querySelector('[data-slot="title"]').textContent = fillPlaceholders(
+                    templateText('tpl-usage-limit-reached'),
+                    { model: allowance.model },
+                );
+                usageLimitBanner.querySelector('[data-slot="detail"]').textContent = detail.join(' ');
+            }
+        }
+
+        renderComposer();
+
+        // A teacher can give extra tokens at any moment, which should let the student carry on without reloading.
+        if (state === 'exhausted' && usagePollTimer === null) {
+            usagePollTimer = setInterval(refreshUsage, USAGE_POLL_MS);
+        } else if (state !== 'exhausted' && usagePollTimer !== null) {
+            clearInterval(usagePollTimer);
+            usagePollTimer = null;
+        }
+    }
+
+    async function refreshUsage() {
+        if (!usage?.models?.length || isStreaming || document.hidden) { return; }
+
+        try {
+            const params = new URLSearchParams();
+            usage.models.forEach((allowance) => params.append('models[]', allowance.model));
+
+            const res = await fetch(`/api/usage?${params}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+
+            if (res.ok) {
+                setUsage(await res.json());
+            }
+        } catch {
+            // silently ignore, the next prompt reports the usage as well
+        }
+    }
+
+    // Usage changes while the tab is in the background: in another tab, at the reset, or through a teacher.
+    document.addEventListener('visibilitychange', refreshUsage);
 
     /**
      * Undo a turn the server did not store. This keeps chatMessages aligned with the stored
@@ -351,9 +489,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                // Rate limiting also answers 429, but (unlike the turn limit) includes Retry-After.
+                // Rate limiting also answers 429, but (unlike the turn and usage limit) includes Retry-After.
                 if (res.status === 429 && !res.headers.has('Retry-After')) {
-                    lockChat();
+                    const body = await res.json().catch(() => null);
+
+                    if (body?.type === 'usage_limit') {
+                        setUsage(body.usage);
+                    } else {
+                        lockChat();
+                    }
+
                     return;
                 }
 
@@ -412,6 +557,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             conversationId = event.conversation_id;
                             loadConversations();
                             setActiveConversation(conversationId);
+                        } else if (event.type === 'usage') {
+                            setUsage(event.usage);
                         } else if (event.type === 'error') {
                             errorMessage = event.message;
                         }
@@ -561,5 +708,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-new-chat]').forEach((btn) => btn.addEventListener('click', startNewChat));
 
     updateTurnCounter();
+    renderUsage();
     loadConversations();
 });

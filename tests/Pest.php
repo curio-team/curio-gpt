@@ -93,6 +93,20 @@ function createConversation(User $user, ?AgentConfig $agentConfig, array $attrib
 }
 
 /**
+ * Record that the user spent the given number of tokens on a model, the way a completed response is stored.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function createUsage(User $user, string $model, int $tokens, array $attributes = []): void
+{
+    createConversationMessage(createConversation($user, null), $user, 'assistant', 'Answer', attributes: [
+        'usage' => json_encode(['input_tokens' => $tokens - 1, 'output_tokens' => 1]),
+        'meta' => json_encode(['provider' => 'openai', 'model' => $model]),
+        ...$attributes,
+    ]);
+}
+
+/**
  * Insert a message into a conversation. Pass an explicit, sortable id when message order matters.
  *
  * @param  array<string, mixed>  $attributes

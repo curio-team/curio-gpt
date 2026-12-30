@@ -11,8 +11,7 @@
 @section('footer', '')
 
 @section('content')
-    <div class="flex h-dvh overflow-hidden" x-data="{ sidebarOpen: false }"
-        @keydown.escape.window="sidebarOpen = false">
+    <div class="flex h-dvh overflow-hidden" x-data="{ sidebarOpen: false }" @keydown.escape.window="sidebarOpen = false">
         <div x-show="sidebarOpen" x-cloak x-transition.opacity @click="sidebarOpen = false"
             class="fixed inset-0 z-10 bg-black/60 lg:hidden"></div>
 
@@ -85,7 +84,7 @@
 
         <div class="flex min-w-0 flex-1 flex-col" data-agent-config-id="{{ $agentConfig->id }}"
             data-history-disabled="{{ $agentConfig->history_is_disabled ? '1' : '0' }}"
-            data-turn-limit="{{ $agentConfig->turn_limit }}">
+            data-turn-limit="{{ $agentConfig->turn_limit }}" data-usage="{{ json_encode($usage) }}">
             <header class="flex items-center gap-x-4 border-b border-line px-4 py-2.5 md:px-8">
                 <button type="button" @click="sidebarOpen = true" aria-label="{{ __('app.nav.open_menu') }}"
                     aria-controls="sidebar" :aria-expanded="sidebarOpen ? 'true' : 'false'"
@@ -116,7 +115,8 @@
             <div id="messages-viewport" class="min-h-0 flex-1 overflow-y-auto scroll-smooth px-4 py-8 md:px-8">
                 <div class="mx-auto max-w-175">
                     {{-- Must stay free of whitespace: the welcome text below shows while this is :empty. --}}
-                    <div id="messages" role="log" aria-label="{{ __('app.chat.messages') }}" class="peer flex flex-col gap-7"></div>
+                    <div id="messages" role="log" aria-label="{{ __('app.chat.messages') }}"
+                        class="peer flex flex-col gap-7"></div>
                     <div class="hidden pt-[14vh] text-center peer-empty:block">
                         <h2 class="text-[1.75rem] leading-tight font-medium text-balance">{{ __('app.chat.welcome') }}</h2>
                         @if ($agentConfig->description)
@@ -134,6 +134,12 @@
                             {{ __('app.chat.turn_limit_reached') }} {{ __('app.chat.turn_limit_start_new') }}
                         </p>
                         <x-button data-new-chat>+ {{ __('app.chat.start_new_chat') }}</x-button>
+                    </div>
+
+                    <div id="usage-limit-banner" role="status" style="display: none;"
+                        class="flex flex-col gap-1 rounded-[10px] bg-surface px-5 py-4.5">
+                        <p data-slot="title" class="font-medium"></p>
+                        <p data-slot="detail" class="max-w-xl text-pretty text-muted"></p>
                     </div>
 
                     <form id="chat-form">
@@ -162,7 +168,20 @@
                     </form>
 
                     <div class="flex flex-wrap justify-between gap-x-5 gap-y-0.5 text-[13px] text-muted">
-                        <p id="turn-counter" class="data-low:text-bright"></p>
+                        <div class="flex flex-wrap items-center gap-x-5 gap-y-0.5">
+                            <p id="turn-counter" class="empty:hidden data-low:text-bright"></p>
+                            {{-- Filled by chat.js with what the student used of the selected model's allowance. --}}
+                            <div id="usage-meter" hidden
+                                class="group/usage flex items-center gap-2.5 data-[state=exhausted]:text-danger data-[state=low]:text-bright">
+                                <div data-slot="meter" role="meter" aria-valuemin="0" aria-valuemax="100"
+                                    class="h-1.5 w-16 overflow-hidden rounded-full bg-line">
+                                    <div data-slot="bar"
+                                        class="h-full rounded-full bg-muted transition-[width] duration-500 group-data-[state=exhausted]/usage:bg-danger group-data-[state=low]/usage:bg-bright">
+                                    </div>
+                                </div>
+                                <p data-slot="label" class="tabular-nums"></p>
+                            </div>
+                        </div>
                         <p>{{ __('app.chat.ai_disclaimer') }}</p>
                     </div>
                 </div>
@@ -215,6 +234,13 @@
 
     <template id="tpl-turn-counter-text">{{ __('app.chat.turn_counter') }}</template>
     <template id="tpl-session-expired">{{ __('app.chat.session_expired') }}</template>
+    <template id="tpl-usage-counter">{{ __('app.chat.usage.counter') }}</template>
+    <template id="tpl-usage-meter-label">{{ __('app.chat.usage.meter_label') }}</template>
+    <template id="tpl-usage-details">{{ __('app.chat.usage.details') }}</template>
+    <template id="tpl-usage-details-granted">{{ __('app.chat.usage.details_granted') }}</template>
+    <template id="tpl-usage-limit-reached">{{ __('app.chat.usage.limit_reached') }}</template>
+    <template id="tpl-usage-limit-detail">{{ __('app.chat.usage.limit_reached_detail') }}</template>
+    <template id="tpl-usage-switch-model">{{ __('app.chat.usage.limit_switch_model') }}</template>
 
     <x-chat.templates />
 @endsection

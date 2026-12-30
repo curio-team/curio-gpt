@@ -45,6 +45,7 @@ test('teacher pages render without any data', function (string $route) {
     'teacher.chats.index',
     'teacher.observations.index',
     'teacher.usage.index',
+    'teacher.usage.limits.index',
 ]);
 
 test('the agent form shows the stored settings', function () {

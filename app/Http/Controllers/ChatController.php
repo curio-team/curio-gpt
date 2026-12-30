@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\AgentConfig;
 use App\Models\User;
 use App\Services\SdApiService;
+use App\Services\UsageLimitService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ChatController extends Controller
 {
-    public function __construct(private readonly SdApiService $sdApiService) {}
+    public function __construct(
+        private readonly SdApiService $sdApiService,
+        private readonly UsageLimitService $usageLimits,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -26,7 +30,9 @@ class ChatController extends Controller
 
         abort_unless($agents->contains($agentConfig), 403);
 
-        return view('chat', compact('agentConfig', 'agents'));
+        $usage = $this->usageLimits->summary($request->user(), $agentConfig->selectableModels());
+
+        return view('chat', compact('agentConfig', 'agents', 'usage'));
     }
 
     /**

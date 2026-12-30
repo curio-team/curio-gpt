@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AgentConfig;
+use App\Models\UsageGrant;
 use App\Models\User;
 
 beforeEach(function () {
@@ -26,6 +27,10 @@ test('students cannot access teacher pages', function (string $method, Closure $
     'chats show' => ['GET', fn ($test) => route('teacher.chats.show', 'x')],
     'usage index' => ['GET', fn ($test) => route('teacher.usage.index')],
     'usage invoice' => ['GET', fn ($test) => route('teacher.usage.invoice', $test->student->id)],
+    'usage limits index' => ['GET', fn ($test) => route('teacher.usage.limits.index')],
+    'usage limits update' => ['PUT', fn ($test) => route('teacher.usage.limits.update')],
+    'usage grants store' => ['POST', fn ($test) => route('teacher.usage.grants.store')],
+    'usage grants destroy' => ['DELETE', fn ($test) => route('teacher.usage.grants.destroy', UsageGrant::factory()->create())],
     'observations index' => ['GET', fn ($test) => route('teacher.observations.index')],
     'observations show' => ['GET', fn ($test) => route('teacher.observations.show', 'x')],
 ]);

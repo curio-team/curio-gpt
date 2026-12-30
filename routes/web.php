@@ -5,6 +5,7 @@ use App\Http\Controllers\Teacher\AgentConfigController;
 use App\Http\Controllers\Teacher\ChatController as TeacherChatController;
 use App\Http\Controllers\Teacher\ObservationController as TeacherObservationController;
 use App\Http\Controllers\Teacher\UsageController as TeacherUsageController;
+use App\Http\Controllers\Teacher\UsageLimitController as TeacherUsageLimitController;
 use App\Http\Middleware\EnsureUserIsTeacher;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,10 @@ Route::middleware(['auth', EnsureUserIsTeacher::class])
         Route::get('chats/{conversation}', [TeacherChatController::class, 'show'])->name('chats.show');
 
         Route::get('usage', [TeacherUsageController::class, 'index'])->name('usage.index');
+        Route::get('usage/limits', [TeacherUsageLimitController::class, 'index'])->name('usage.limits.index');
+        Route::put('usage/limits', [TeacherUsageLimitController::class, 'update'])->name('usage.limits.update');
+        Route::post('usage/grants', [TeacherUsageLimitController::class, 'storeGrant'])->name('usage.grants.store');
+        Route::delete('usage/grants/{grant}', [TeacherUsageLimitController::class, 'destroyGrant'])->name('usage.grants.destroy');
         Route::get('usage/{userId}/invoice', [TeacherUsageController::class, 'exportUserInvoice'])->name('usage.invoice');
 
         Route::get('observations', [TeacherObservationController::class, 'index'])->name('observations.index');

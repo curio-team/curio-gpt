@@ -142,6 +142,16 @@ class AgentConfig extends Model
         return $allowedModels[0] ?? self::DEFAULT_MODEL;
     }
 
+    /**
+     * The models a student can chat with on this agent.
+     *
+     * @return list<string>
+     */
+    public function selectableModels(): array
+    {
+        return array_values($this->allowed_models ?? []) ?: [self::DEFAULT_MODEL];
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

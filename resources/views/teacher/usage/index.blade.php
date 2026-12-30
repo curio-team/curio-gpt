@@ -4,6 +4,10 @@
 
 @section('content')
     <x-page :heading="__('app.teacher.usage.title')" :back="route('teacher.chats.index')" :back-label="__('app.teacher.chats.show.back')">
+        <x-slot:actions>
+            <x-button variant="secondary" :href="route('teacher.usage.limits.index')">{{ __('app.teacher.usage.manage_limits') }}</x-button>
+        </x-slot:actions>
+
         <div class="grid items-start gap-5 lg:grid-cols-2">
             <x-usage.panel :heading="__('app.teacher.usage.estimated_cost_overall')" :help="__('app.teacher.usage.based_on_configured_pricing')" class="lg:col-span-2">
                 <x-usage.cost-table :rows="$costsOverall" :empty-label="__('app.teacher.usage.no_usage_yet')" />
