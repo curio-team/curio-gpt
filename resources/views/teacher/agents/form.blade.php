@@ -13,14 +13,17 @@
         $tabs['attachments'] = ['attachment'];
     }
 
+    $requestedTab = request()->query('tab');
+
     // Open on the tab that needs attention, so that a validation message is never hidden.
-    $activeTab = collect($tabs)->search(fn(array $fields) => $errors->hasAny($fields)) ?: 'general';
+    $activeTab = collect($tabs)->search(fn(array $fields) => $errors->hasAny($fields))
+        ?: (in_array($requestedTab, array_keys($tabs), true) ? $requestedTab : 'general');
 
     $availableFrom = substr((string) old('available_from', $agent?->available_from), 0, 5);
     $availableUntil = substr((string) old('available_until', $agent?->available_until), 0, 5);
 @endphp
 
-<div x-data="{ tab: @js($activeTab) }">
+<div x-data="urlTabs(@js($activeTab))">
     <div role="tablist" aria-label="{{ __('app.teacher.agents.form.sections') }}"
         class="mb-6 -ml-3.5 flex flex-wrap gap-1" @keydown.right.prevent="$focus.wrap().next()"
         @keydown.left.prevent="$focus.wrap().previous()">

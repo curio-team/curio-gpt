@@ -61,8 +61,21 @@ test('the agent form shows the stored settings', function () {
         ->assertSee('id="agent-attachment-delete-abc"', false);
 });
 
+test('the agent form opens on the tab in the url', function (string $route, mixed $requestedTab, string $openTab) {
+    $this->get(route($route, ['agent' => $this->agentConfig, 'tab' => $requestedTab]))
+        ->assertSuccessful()
+        ->assertSee("x-data=\"urlTabs('{$openTab}')\"", false);
+})->with([
+    'known tab' => ['teacher.agents.edit', 'monitoring', 'monitoring'],
+    'attachments' => ['teacher.agents.edit', 'attachments', 'attachments'],
+    'attachments of a new agent' => ['teacher.agents.create', 'attachments', 'general'],
+    'unknown tab' => ['teacher.agents.edit', 'unknown', 'general'],
+    'not a string' => ['teacher.agents.edit', ['monitoring'], 'general'],
+    'no tab' => ['teacher.agents.edit', null, 'general'],
+]);
+
 test('the agent form opens on the tab with a validation error', function (string $field, string $tab) {
-    $this->from(route('teacher.agents.edit', $this->agentConfig))
+    $this->from(route('teacher.agents.edit', ['agent' => $this->agentConfig, 'tab' => 'advanced']))
         ->followingRedirects()
         ->put(route('teacher.agents.update', $this->agentConfig), [
             'name' => 'Rekenmaatje',
@@ -74,7 +87,7 @@ test('the agent form opens on the tab with a validation error', function (string
             $field => str_repeat('9', 60000),
         ])
         ->assertSuccessful()
-        ->assertSee("x-data=\"{ tab: '{$tab}' }\"", false)
+        ->assertSee("x-data=\"urlTabs('{$tab}')\"", false)
         ->assertSee("id=\"{$field}-error\"", false);
 })->with([
     'general' => ['name', 'general'],
