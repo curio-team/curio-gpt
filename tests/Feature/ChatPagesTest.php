@@ -120,3 +120,12 @@ test('the chat hides the conversation list when history is disabled', function (
         ->assertDontSee('id="conversations-list"', false)
         ->assertSee(__('app.chat.history_disabled'));
 });
+
+test('the models of an assistant are listed in the order the teacher chose', function () {
+    $agentConfig = AgentConfig::factory()->create(['allowed_models' => ['gpt-6.2-sol', 'gpt-6-luna']]);
+
+    $this->actingAs(User::factory()->teacher()->create())
+        ->get(route('chat.show', $agentConfig))
+        ->assertSuccessful()
+        ->assertSeeInOrder(['<option value="gpt-6.2-sol">', '<option value="gpt-6-luna">'], false);
+});

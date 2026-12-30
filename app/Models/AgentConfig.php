@@ -159,7 +159,7 @@ class AgentConfig extends Model
     }
 
     /**
-     * The models a student can chat with on this agent.
+     * The models a student can chat with on this agent, starting with the one that is selected at first.
      *
      * @return list<string>
      */

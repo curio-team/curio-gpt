@@ -101,7 +101,7 @@
                         <label for="model-select" class="text-muted max-md:sr-only">{{ __('app.common.model') }}</label>
                         <select id="model-select" name="model"
                             class="min-h-11 min-w-0 rounded-md border border-edge bg-ground px-2.5 max-md:max-w-32">
-                            @foreach (collect($agentConfig->allowed_models)->sort()->values() as $model)
+                            @foreach ($agentConfig->selectableModels() as $model)
                                 <option value="{{ $model }}">{{ $model }}</option>
                             @endforeach
                         </select>

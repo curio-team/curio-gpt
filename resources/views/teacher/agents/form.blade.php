@@ -108,8 +108,8 @@
 
     <x-tab-panel name="advanced" :active="$activeTab">
         <x-form-section :heading="__('app.teacher.agents.form.student_selectable_models')" :help="__('app.teacher.agents.form.student_selectable_models_help')">
-            <x-checklist name="allowed_models" :items="collect($models)->map(fn($model) => ['id' => $model['id'], 'label' => $model['id'], 'hint' => trim($model['display'])])" :selected="array_values(old('allowed_models', $agent?->allowed_models ?? []))"
-                :search-label="__('app.teacher.agents.form.search_models')" :empty-label="__('app.teacher.agents.form.no_models_match')" />
+            <x-model-picker name="allowed_models" :$models :selected="array_values(old('allowed_models', $agent?->allowed_models) ?? [])"
+                :default-model="\App\Models\AgentConfig::DEFAULT_MODEL" />
             <x-field-error name="allowed_models" />
         </x-form-section>
     </x-tab-panel>
@@ -127,10 +127,14 @@
                 <x-field name="monitoring_model" :label="__('app.teacher.agents.form.monitoring_model')">
                     <x-select name="monitoring_model">
                         <option value="">{{ __('app.teacher.agents.form.use_system_default') }}</option>
-                        @foreach ($models as $model)
-                            <option value="{{ $model['id'] }}" @selected(old('monitoring_model', $agent?->monitoring_model) === $model['id'])>
-                                {{ $model['id'] }} {{ $model['display'] }}
-                            </option>
+                        @foreach (collect($models)->groupBy('group') as $group => $groupModels)
+                            <optgroup label="{{ __("app.teacher.agents.form.model_groups.{$group}") }}">
+                                @foreach ($groupModels as $model)
+                                    <option value="{{ $model['id'] }}" @selected(old('monitoring_model', $agent?->monitoring_model) === $model['id'])>
+                                        {{ $model['id'] }} {{ $model['display'] }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
                         @endforeach
                     </x-select>
                 </x-field>

@@ -1,4 +1,5 @@
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
+import { modelPicker } from './model-picker';
 
 window.Alpine = Alpine;
 
@@ -32,6 +33,8 @@ Alpine.data('checklist', (items, selected) => ({
         this.selected = this.selected.filter((id) => !visible.includes(id));
     },
 }));
+
+Alpine.data('modelPicker', modelPicker);
 
 /**
  * A list of links next to the item they open. Where both fit on screen, a link switches

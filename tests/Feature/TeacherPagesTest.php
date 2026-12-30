@@ -82,6 +82,44 @@ test('the agent form opens on the tab with a validation error', function (string
     'monitoring' => ['monitoring_model', 'monitoring'],
 ]);
 
+test('the agent form lists models by group, cheapest first', function () {
+    $this->mock(OpenAiModelService::class)->shouldReceive('listChatModels')
+        ->andReturn(['gpt-4o', 'gpt-6.2-sol-2026-11-12', 'gpt-6-cyber', 'gpt-6-astra', 'gpt-5.6-luna', 'gpt-6.2-sol', 'gpt-6-luna']);
+
+    $models = $this->get(route('teacher.agents.edit', $this->agentConfig))
+        ->assertSuccessful()
+        ->viewData('models');
+
+    expect(array_column($models, 'group', 'id'))->toBe([
+        'gpt-6-luna' => 'recommended',
+        'gpt-6.2-sol' => 'recommended',
+        'gpt-5.6-luna' => 'general',
+        'gpt-6-astra' => 'general',
+        'gpt-6-cyber' => 'specialised',
+        'gpt-6.2-sol-2026-11-12' => 'versions',
+        'gpt-4o' => 'unpriced',
+    ])
+        ->and($models[0]['relative_cost'])->toEqualWithDelta(1, 0.001)
+        ->and($models[1]['relative_cost'])->toEqualWithDelta(20, 0.001)
+        ->and($models[6]['relative_cost'])->toBeNull();
+});
+
+test('removing every model from an agent goes back to the system default', function () {
+    $this->agentConfig->update(['allowed_models' => ['gpt-6.2-sol']]);
+
+    $this->put(route('teacher.agents.update', $this->agentConfig), [
+        'name' => 'Rekenmaatje',
+        'instructions' => 'Help met rekenen.',
+        'is_enabled' => '1',
+        'history_is_disabled' => '0',
+        'turn_limit' => '25',
+        'monitoring_is_enabled' => '0',
+        'allowed_models' => '',
+    ])->assertSessionHasNoErrors();
+
+    expect($this->agentConfig->refresh()->selectableModels())->toBe([AgentConfig::DEFAULT_MODEL]);
+});
+
 test('chats can be found by student, agent, title and message', function (string $search) {
     $conversationId = createConversation($this->student, $this->agentConfig, ['title' => 'Btw uitrekenen']);
     createConversationMessage($conversationId, $this->student, 'user', 'Hoe reken ik procenten uit?');

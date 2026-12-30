@@ -7,6 +7,7 @@ use App\Models\AgentConfig;
 use App\Services\ModelPricingService;
 use App\Services\OpenAiModelService;
 use App\Services\SdApiService;
+use App\Services\UsageLimitService;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,16 @@ use Laravel\Ai\Files\Document as AiDocument;
 
 class AgentConfigController extends Controller
 {
+    /**
+     * The headings models are listed under, in the order they are shown.
+     */
+    private const MODEL_GROUPS = ['recommended', 'general', 'specialised', 'versions', 'unpriced'];
+
+    /**
+     * Models made for a single field. OpenAI only gives approved organizations access to some of them.
+     */
+    private const SPECIALISED_MODEL = '/-(cyber|daybreak|rosalind|law|healthcare|codex|search)(-|$)/';
+
     public function __construct(
         private readonly SdApiService $sdApiService,
         private readonly OpenAiModelService $openAiModels,
@@ -249,15 +260,18 @@ class AgentConfigController extends Controller
     }
 
     /**
-     * Build enriched model list with pricing and sort cheapest first.
+     * Build enriched model list with pricing and sort cheapest first within each group.
      * Uses a single overall-per-1M estimate (no input/output split) for ranking and display.
      *
      * @param  array<int,string>  $modelIds
-     * @return array<int,array{id:string,display:string,input_per_million:float|null,output_per_million:float|null,cached_input_per_million:float|null,overall_per_million:float|null,sort_key:float}>
+     * @return array<int,array{id:string,display:string,input_per_million:float|null,output_per_million:float|null,cached_input_per_million:float|null,overall_per_million:float|null,relative_cost:float|null,group:string,sort_key:float}>
      */
     private function mapAndSortModelsWithPricing(array $modelIds): array
     {
-        $items = collect($modelIds)->map(function (string $id) {
+        $defaultRates = $this->pricing->getRates(AgentConfig::DEFAULT_MODEL);
+        $defaultOverall = $defaultRates ? ($defaultRates['input_per_million'] + $defaultRates['output_per_million']) / 2.0 : null;
+
+        $items = collect($modelIds)->map(function (string $id) use ($defaultOverall) {
             $rates = $this->pricing->getRates($id) ?? [];
             $input = $rates['input_per_million'] ?? null;
             $output = $rates['output_per_million'] ?? null;
@@ -298,13 +312,35 @@ class AgentConfigController extends Controller
                 'output_per_million' => $output,
                 'cached_input_per_million' => $cached,
                 'overall_per_million' => $overall,
+                'relative_cost' => $overall !== null && $defaultOverall ? $overall / $defaultOverall : null,
+                'group' => $this->modelGroup($id, $overall !== null),
                 'sort_key' => $sortKey,
             ];
         })
-            ->sortBy([['sort_key', 'asc'], ['id', 'asc']])
+            ->sortBy([
+                fn (array $a, array $b) => array_search($a['group'], self::MODEL_GROUPS, true) <=> array_search($b['group'], self::MODEL_GROUPS, true),
+                ['sort_key', 'asc'],
+                ['id', 'asc'],
+            ])
             ->values()
             ->all();
 
         return $items;
+    }
+
+    /**
+     * The heading a model is listed under, so that the few models most assistants need are not lost among the rest.
+     *
+     * @return 'recommended'|'general'|'specialised'|'versions'|'unpriced'
+     */
+    private function modelGroup(string $id, bool $hasPrice): string
+    {
+        return match (true) {
+            in_array($id, OpenAiModelService::RECOMMENDED_MODELS, true) => 'recommended',
+            ! $hasPrice => 'unpriced',
+            UsageLimitService::baseModel($id) !== $id => 'versions',
+            preg_match(self::SPECIALISED_MODEL, $id) === 1 => 'specialised',
+            default => 'general',
+        };
     }
 }
