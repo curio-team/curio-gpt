@@ -12,6 +12,9 @@ use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/**
+ * @property-read string|null $image_url
+ */
 #[Fillable(['name', 'description', 'instructions', 'created_by', 'allowed_groups', 'allowed_models', 'image_path', 'is_enabled', 'history_is_disabled', 'turn_limit', 'available_from', 'available_until', 'monitoring_is_enabled', 'monitoring_instructions', 'monitoring_model', 'attachments'])]
 class AgentConfig extends Model
 {
@@ -36,14 +39,6 @@ class AgentConfig extends Model
      * @var bool
      */
     public $incrementing = false;
-
-    /**
-     * TODO: For future implementation, we might want to add a column image_url to the agent_configs table and remove this.
-     * Right now only here to silence PHPStan.
-     *
-     * @var string|null
-     */
-    public $image_url = null;
 
     /**
      * The attributes that should be cast to native types.
